@@ -84,7 +84,8 @@ report_tests=(no-logo logo stress numbering table-label table-wrap proof date co
 for file in "${report_tests[@]}"; do
   compile "tests/$file.typ" "build/$file-report.pdf" --input mode=report
 done
-for variant in names-only mixed-ids; do
+for variant in whitespace-all names-only mixed-ids single-whitespace \
+  assignment-whitespace assignment-only-blank-id; do
   compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"
 done
 # Exercise label overrides and both question flags in both document modes.

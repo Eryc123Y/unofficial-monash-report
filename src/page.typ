@@ -83,7 +83,9 @@
         [#o.author (#o.student-id)]
       } else if present(o.author) {
         o.author
-      } else { o.student-id }
+      } else if present(o.student-id) {
+        o.student-id
+      }
       furniture(o, o.short-title, author)
     }
   } else {

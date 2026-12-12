@@ -143,4 +143,23 @@
 } else {
   date
 }
-#let present(value) = value != none and value != [] and value != ""
+#let blank(value) = if value == none {
+  true
+} else if type(value) == str {
+  value.trim() == ""
+} else if type(value) == content {
+  if value == [] or value.func() in ([ ].func(), linebreak, parbreak) {
+    true
+  } else if value.func() == text and value.has("text") {
+    value.text.trim() == ""
+  } else if value.has("children") {
+    value.children.all(blank)
+  } else if value.has("child") {
+    blank(value.child)
+  } else {
+    false
+  }
+} else {
+  false
+}
+#let present(value) = not blank(value)
