@@ -255,7 +255,8 @@ and the row keeps its height only if `unit` or `semester` is set.
   dark grey; a 0.75pt mid-grey rule with the notch; `doc-type` in 12pt serif.
 - Bottom block, anchored 25mm above the bottom edge: the authors table when
   `authors` is non-empty (three-line table, italic header row: Author, Student
-  ID, Contribution; the Contribution column is dropped when no author has one),
+  ID, Contribution; the Student ID and Contribution columns are dropped when no
+  author has one),
   then label and value rows (label in italic dark grey, 82pt wide): Author,
   Student ID, Supervisor, Date, Word count, then `info` rows, in that order,
   only those that are set.

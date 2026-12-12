@@ -37,11 +37,15 @@
     #if o.authors.len() > 0 {
       let ids = o.authors.any(person => present(person.at("student-id", default: none)))
       let contributions = o.authors.any(person => present(person.at("contribution", default: none)))
+      let cell(person, key) = {
+        let value = person.at(key, default: none)
+        if present(value) { value } else { [] }
+      }
       let cells = ()
       for person in o.authors {
         cells.push(person.name)
-        if ids { cells.push(person.at("student-id", default: [])) }
-        if contributions { cells.push(person.at("contribution", default: [])) }
+        if ids { cells.push(cell(person, "student-id")) }
+        if contributions { cells.push(cell(person, "contribution")) }
       }
       let headers = (o.labels.author,)
       if ids { headers.push(o.labels.student-id) }

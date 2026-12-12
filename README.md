@@ -190,7 +190,7 @@ These apply to both `assignment` and `report`.
 | --- | --- | --- |
 | `subtitle` | `none` | Italic line under the cover title. |
 | `doc-type` | `none` | Kind of document, for example "Final Report". |
-| `authors` | `()` | For group work: an array of `(name:, student-id:, contribution:)`. Shown as a table and replaces `author` and `student-id`. `student-id` and `contribution` are optional in each entry. |
+| `authors` | `()` | For group work: an array of `(name:, student-id:, contribution:)`. Shown as a table and replaces `author` and `student-id`. `student-id` and `contribution` are optional in each entry, and empty columns are omitted when no author sets them. |
 | `supervisor` | `none` | Supervisor's name. |
 | `word-count` | `none` | A number or text. |
 | `faculty` | `none` | Shown at the top right of the cover. |

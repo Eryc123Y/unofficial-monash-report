@@ -80,9 +80,12 @@ for field in subtitle unit doc-type author student-id supervisor date word-count
 done
 # Tests that read the `mode` input also run as reports.
 report_tests=(no-logo logo stress numbering table-label table-wrap proof date code-wrap
-  running-heads table-break float-spacing question-title)
+  running-heads table-break float-spacing question-title list-marker)
 for file in "${report_tests[@]}"; do
   compile "tests/$file.typ" "build/$file-report.pdf" --input mode=report
+done
+for variant in names-only mixed-ids; do
+  compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"
 done
 # Exercise label overrides and both question flags in both document modes.
 compile tests/empty-labels.typ build/empty-labels-report.pdf --input mode=report
