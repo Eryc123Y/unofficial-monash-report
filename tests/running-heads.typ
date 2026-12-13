@@ -5,6 +5,7 @@
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": number-gap
 #import "../src/page.typ": furniture, current-chapter
+#import "../src/sanitize.typ": read-ctx
 #let mode = sys.inputs.at("mode", default: "assignment")
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #let hits = counter("head-hits")
@@ -36,8 +37,16 @@ Text before the first chapter.#footnote[First note before chapters.]
   #hits.step() and $x #hits.step() + y#footnote[Fifth math note.]$ with #raw("W" * 60) trailing]
 See #link(<styled-tag>)[inner], #link(<outer-styled>)[outer], and #link(<boxed-tag>)[boxed].
 #pagebreak()
-= Addendum to @short-chap #context [Year 2026]
+= Addendum to @short-chap #context [Year 2026] <ctx-addendum>
 Heading with cross-reference and contextual display text.
+#pagebreak()
+#heading(level: 1)[Context #context [Year] <ctx-outer> and #context [*In* <ctx-inner>] plus
+  #context [Step #hits.step()] and #context [Note#footnote[Sixth context note.]]]
+See #link(<ctx-outer>)[ctx outer] and #link(<ctx-inner>)[ctx inner].
+#pagebreak()
+#heading(level: 1)[Root $sqrt(x#footnote[Seventh root note.])$ and
+  #ref(<short-chap>, supplement: [Section#footnote[Eighth ref note.]])]
+Heading with radical footnote and ref supplement footnote.
 #pagebreak()
 #heading(level: 1)[
   A Very Long Chapter on _Heuristic_ Search with $O(V + E log V)$ and *Weighted* Bounds That
@@ -66,13 +75,19 @@ Heading with cross-reference and contextual display text.
     ).height
     assert(height <= math-ref + 0.5pt, message: "math head wrapped: " + repr((height, math-ref)))
   }
-  // Footnote numbering and counter steps (including inside math) must never replay.
-  assert.eq(counter(footnote).final(), (5,), message: "footnote counter corrupted")
-  assert.eq(query(footnote).len(), 5, message: "duplicate footnote created")
-  assert.eq(hits.final().first(), 2, message: "counter replayed in running head or contents")
+  // Footnote numbering, context blocks, ref supplements, and math steps never replay.
+  assert.eq(counter(footnote).final(), (8,), message: "footnote counter corrupted")
+  assert.eq(query(footnote).len(), 8, message: "duplicate footnote created")
+  assert.eq(hits.final().first(), 3, message: "counter replayed in running head or contents")
   assert.eq(query(<styled-tag>).len(), 1, message: "inner styled heading label duplicated")
   assert.eq(query(<outer-styled>).len(), 1, message: "outer styled heading label duplicated")
   assert.eq(query(<boxed-tag>).len(), 1, message: "boxed heading label duplicated")
+  assert.eq(query(<ctx-outer>).len(), 1, message: "outer context heading label duplicated")
+  assert.eq(query(<ctx-inner>).len(), 1, message: "inner context heading label duplicated")
+  assert.eq(
+    read-ctx(locate(<ctx-addendum>)), ("Year 2026",),
+    message: "context heading display text was not captured",
+  )
   if mode == "report" {
     assert.eq(current-chapter(locate(<before-chapters>)), none)
     assert.eq(current-chapter(locate(<after-unoutlined>)).body, [Notation])
@@ -88,14 +103,15 @@ Heading with cross-reference and contextual display text.
     )
   }
 }
-// Probe that the truncated running head keeps the 12pt number-gap, emph, and maths.
+// Probe that the truncated running head keeps the 12pt number-gap, emph, maths, and roots.
 #let probed = [
   #show emph: it => { metadata((head-probe: "emph")); it }
   #show math.equation: it => { metadata((head-probe: "math")); it }
+  #show math.root: it => { metadata((head-probe: "root")); it }
   #context furniture(
     (heading-font: text.font),
-    [#metadata((head-probe: "title-start"))A Long _Heuristic_ Heading with $O(n log n)$ and Many
-      Trailing Words So Truncation Triggers Here],
+    [#metadata((head-probe: "title-start"))A Long _Heuristic_ Heading with
+      $sqrt(x#footnote[Probe note.])$ and $O(n log n)$ and Many Trailing Words],
     [Short],
     left-prefix: [1#metadata((head-probe: "num-end"))#h(number-gap)],
   )
@@ -107,6 +123,7 @@ Heading with cross-reference and contextual display text.
   let kinds = probes.map(m => m.value.head-probe)
   assert("emph" in kinds, message: "emph was stripped from truncated running head")
   assert("math" in kinds, message: "maths was stripped from truncated running head")
+  assert("root" in kinds, message: "math.root was stripped from sanitized running head")
   let pos(kind) = probes.find(m => m.value.head-probe == kind).location().position()
   let gap = pos("title-start").x - pos("num-end").x
   assert(

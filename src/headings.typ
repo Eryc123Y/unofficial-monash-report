@@ -1,5 +1,6 @@
 #import "design.typ": *
 #import "page.typ": in-outline
+#import "sanitize.typ": has-context, capture-contexts
 #let heading-style(o, body) = {
   set heading(numbering: "1.1")
   show heading: it => {
@@ -38,7 +39,7 @@
         #if it.numbering != none {
           text(fill: o.accent, counter(heading).display(it.numbering))
           h(number-gap)
-        }#it.body
+        }#if has-context(it.body) { capture-contexts(it.location(), it.body) } else { it.body }
       ]
     }
   }

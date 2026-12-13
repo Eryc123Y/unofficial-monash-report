@@ -17,7 +17,9 @@
   math-font: math-fonts,
   code-font: code-fonts,
 )
-// Typst has no font-enumeration API. Only name families known to be available.
+// Typst has no font-enumeration API. Filter `auto` (and the built-in `monash-fonts`
+// stacks when a `--input monash-fonts=...` inventory is supplied) against available
+// families; all other explicit font arguments are passed through unchanged.
 #let embedded-fonts = ("Libertinus Serif", "New Computer Modern Math", "DejaVu Sans Mono")
 #let has-font-inventory = "monash-fonts" in sys.inputs
 #let available-fonts = sys.inputs.at("monash-fonts", default: "").split("|") + embedded-fonts

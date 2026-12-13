@@ -1,5 +1,51 @@
-#import "design.typ": zero, table-body-inset, min-cell-budget
-#import "inline.typ": sanitize-head
+#import "design.typ": zero, full, table-body-inset, min-cell-budget
+#import "sanitize.typ": sanitize-head, has-unsafe, sequence-func, styled-func
+#let sized-elements = (box, block, rect, square, circle, ellipse, image, line, polygon, curve)
+#let abs-length(v) = if type(v) == length {
+  v.to-absolute()
+} else if type(v) == relative and v.ratio == 0 * full {
+  v.length.to-absolute()
+} else { none }
+// Unbreakable minimum horizontal extent of explicit fixed-width boxes and graphics.
+#let min-fixed-width(node) = if type(node) != content or node == [] {
+  zero
+} else if node.func() == sequence-func {
+  node.children.map(min-fixed-width).fold(zero, calc.max)
+} else if node.func() == styled-func {
+  min-fixed-width(node.child)
+} else if node.func() == pad {
+  let left = if node.has("left") { abs-length(node.left) } else { none }
+  let right = if node.has("right") { abs-length(node.right) } else { none }
+  let inner = min-fixed-width(node.body)
+  if inner > zero {
+    inner + (if left != none { left } else { zero }) + (if right != none { right } else { zero })
+  } else { zero }
+} else if node.func() == scale {
+  measure(if has-unsafe(node) { sanitize-head(node) } else { node }).width
+} else if node.func() in sized-elements {
+  let explicit = if node.has("width") { abs-length(node.width) } else { none }
+  let line-len = if node.func() == line and node.has("length") {
+    abs-length(node.length)
+  } else { none }
+  if explicit != none {
+    explicit
+  } else if line-len != none {
+    line-len
+  } else if node.has("width") and type(node.width) in (ratio, relative) {
+    zero
+  } else if node.func() in (square, circle, ellipse, image, polygon, curve) {
+    measure(if has-unsafe(node) { sanitize-head(node) } else { node }).width
+  } else if node.has("body") {
+    let inner = min-fixed-width(node.body)
+    if inner > zero { inner } else if node.func() == box {
+      measure(sanitize-head(node)).width
+    } else { zero }
+  } else { zero }
+} else if node.has("body") {
+  min-fixed-width(node.body)
+} else {
+  zero
+}
 #let table-columns(it) = if type(it.columns) == int {
   (auto,) * calc.max(it.columns, 1)
 } else if type(it.columns) == array {
@@ -63,6 +109,7 @@
   if auto-count == 0 or fr-total <= 0 { return (columns: columns, nat: none) }
   let rem = calc.max(zero, available - fixed-sum - gutters.sum(default: zero))
   let nat = (zero,) * ncols
+  let min-w = (zero,) * ncols
   let fr-span-need = zero
   let occupied = ()
   let (row, col) = (0, 0)
@@ -85,9 +132,13 @@
     let cell-x = if is-cell and cell.has("inset") and cell.inset != auto {
       horiz-inset(cell.inset, default-x)
     } else { table-x }
-    let w = measure(sanitize-head(body)).width + cell-x
+    let floor-w = min-fixed-width(body)
+    let w = calc.max(
+      measure(sanitize-head(body)).width, floor-w,
+    ) + cell-x
     if cspan == 1 {
       nat.at(x) = calc.max(nat.at(x), w)
+      if floor-w > zero { min-w.at(x) = calc.max(min-w.at(x), floor-w + cell-x) }
     } else {
       let span-tracks = columns.slice(x, x + cspan)
       let span-g = gutters.slice(x, x + cspan - 1).sum(default: zero)
@@ -106,6 +157,10 @@
         if auto-idx.len() > 0 {
           let each = calc.max(zero, w - span-g - span-fixed) / auto-idx.len()
           for j in auto-idx { nat.at(j) = calc.max(nat.at(j), each) }
+          if floor-w > zero {
+            let each-min = calc.max(zero, floor-w + cell-x - span-g - span-fixed) / auto-idx.len()
+            for j in auto-idx { min-w.at(j) = calc.max(min-w.at(j), each-min) }
+          }
         }
       }
     }
@@ -120,20 +175,33 @@
   }
   if auto-sum + fr-nat <= rem { return (columns: columns, nat: nat) }
   let fr-reserve = calc.min(fr-nat, rem * fr-count / (auto-count + fr-count))
-  let auto-pool = calc.max(min-cell-budget * auto-count, rem - fr-reserve)
-  let auto-share = auto-pool / auto-count
+  let floors = columns.enumerate().map(((j, track)) => {
+    let is-auto = fixed-track(track, available) == none and type(track) != fraction
+    if is-auto { calc.min(nat.at(j), min-w.at(j)) } else { zero }
+  })
+  let floor-sum = floors.sum(default: zero)
+  let max-auto = calc.max(min-cell-budget * auto-count, rem - min-cell-budget * fr-count)
+  let auto-pool = calc.min(max-auto, calc.max(rem - fr-reserve, floor-sum))
+  let base = if floor-sum > auto-pool and floor-sum > zero {
+    floors.map(f => f * (auto-pool / floor-sum))
+  } else { floors }
+  let extra = calc.max(zero, auto-pool - base.sum(default: zero))
+  let extra-share = extra / auto-count
   let (used-small, wide-count) = (zero, 0)
   for (j, track) in columns.enumerate() {
     if fixed-track(track, available) == none and type(track) != fraction {
-      if nat.at(j) <= auto-share { used-small += nat.at(j) } else { wide-count += 1 }
+      let need = calc.max(zero, nat.at(j) - base.at(j))
+      if need <= extra-share { used-small += need } else { wide-count += 1 }
     }
   }
-  let wide-cap = if wide-count > 0 {
-    calc.max(min-cell-budget, (auto-pool - used-small) / wide-count)
-  } else { auto-share }
+  let wide-extra = if wide-count > 0 {
+    calc.max(zero, (extra - used-small) / wide-count)
+  } else { extra-share }
   let resolved = columns.enumerate().map(((j, track)) => {
     let is-auto = fixed-track(track, available) == none and type(track) != fraction
-    if is-auto and nat.at(j) > auto-share { wide-cap } else { track }
+    if is-auto and nat.at(j) > base.at(j) + extra-share {
+      calc.max(min-cell-budget, base.at(j) + wide-extra)
+    } else { track }
   })
   (columns: resolved, nat: nat)
 }

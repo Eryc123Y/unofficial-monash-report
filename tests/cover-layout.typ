@@ -7,12 +7,15 @@
 #let variant = sys.inputs.at("variant", default: "compact")
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #let min-size = (field-size * cover-table-min-scale).pt()
-#let authors = if variant == "long-token" {
+#let authors = if variant in ("long-token", "small-font") {
   (
     (
       name: [#mark("authors-start")#context metadata((author-cell-size: text.size.pt()))A],
       student-id: "12345678",
-      contribution: [#("W" * 45)#mark("contrib-end")],
+      contribution: [
+        #mark("contrib-top")#("W" * (if variant == "small-font" { 13 } else { 45 }))
+        #mark("contrib-end")
+      ],
     ),
     (
       name: [B],
@@ -42,7 +45,7 @@
   ))
 }
 #show: report.with(
-  font-size: if variant == "normal" { 14pt } else { 11pt },
+  font-size: if variant == "normal" { 14pt } else if variant == "small-font" { 8pt } else { 11pt },
   title: [#mark("title-start")An Empirical Study of Heuristic Search Algorithms for
     Large-Scale Multi-Robot Warehouse Routing Under Uncertainty#mark("title-end")],
   unit: [FIT3162 Computer Science Project and a Very Long Unit Name That Goes On and On
@@ -87,11 +90,15 @@ Body text.
       calc.abs(sizes.last() - field-size.pt()) < 0.05,
       message: "normal cover author table must match field-size: " + repr(sizes.last()),
     )
-  } else if variant == "long-token" {
+  } else if variant in ("long-token", "small-font") {
     assert.eq(at("fields-start").page, 1, message: "long-token cover must fit on page 1")
     assert(
       at("contrib-end").x <= page.width - page.margin.right + 0.5pt,
       message: "long cover contribution overflowed right margin",
+    )
+    assert(
+      at("contrib-end").y > at("contrib-top").y + 10pt,
+      message: "cover contribution did not wrap at 12pt",
     )
     assert(
       at("hyph-end").x <= page.width - page.margin.right + 0.5pt,

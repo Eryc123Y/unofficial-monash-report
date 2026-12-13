@@ -1,7 +1,7 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
-#import "inline.typ": break-long-token, has-long-token, has-unsafe, min-overflow-chars
+#import "inline.typ": soft-break-text
 #import "tables.typ": table-columns, horiz-inset, padded-gutters, resolve-mixed-columns
 #import "tables.typ": fixed-width, column-plan
 #let numberer(o, n) = context {
@@ -88,15 +88,10 @@
               horiz-inset(cell.inset, plan.default-x)
             } else { plan.table-x }
             let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
-            let fits-fast = not has-unsafe(cell.body) and measure(cell.body).width <= budget
-            if fits-fast or not has-long-token(cell.body, budget) {
-              cell
-            } else {
-              let min-chars = min-overflow-chars(budget)
-              let pat = regex("[^ \t\r\n]{" + str(min-chars) + ",}")
-              show pat: tok => context break-long-token(tok, budget)
-              cell
-            }
+            show text: it => if it.has("label") and it.label == <monash-soft-broken> {
+              it
+            } else { context soft-break-text(it, budget) }
+            cell
           }
           styled
         } else { make-table((:)) }

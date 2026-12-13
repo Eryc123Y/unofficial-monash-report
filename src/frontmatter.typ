@@ -1,6 +1,6 @@
 #import "design.typ": *
 #import "options.typ": present
-#import "inline.typ": sanitize-head
+#import "sanitize.typ": sanitize-head
 #let frontmatter(o) = {
   if present(o.abstract) or o.keywords.len() > 0 {
     pad(x: abstract-inset)[
@@ -26,7 +26,7 @@
   }
   if o.outline {
     if present(o.abstract) or o.keywords.len() > 0 { v(contents-gap) }
-    show outline.entry: it => {
+    show outline.entry: it => context {
       let major = it.level == 1
       set text(
         top-edge: body-top-edge, bottom-edge: body-bottom-edge, hyphenate: false,
@@ -38,7 +38,7 @@
       let prefix = it.prefix()
       let numbered = prefix not in (none, [], "")
       let leader = if major { [] } else { box(width: 1fr, text(fill: monash-grey, repeat[.])) }
-      let heading-body = sanitize-head(it.element.body)
+      let heading-body = sanitize-head(it.element.body, hloc: it.element.location())
       let cells = (
         if numbered { (if major { text(fill: o.accent, prefix) } else { prefix },) } else { () }
       ) + ([#heading-body #leader], align(bottom, it.page()))

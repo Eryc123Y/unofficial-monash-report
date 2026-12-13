@@ -84,9 +84,10 @@ report_tests=(no-logo logo stress numbering table-label table-wrap proof date co
 for file in "${report_tests[@]}"; do
   compile "tests/$file.typ" "build/$file-report.pdf" --input mode=report
 done
-for variant in normal long-token extreme; do
+for variant in normal long-token small-font extreme; do
   compile tests/cover-layout.typ "build/cover-layout-$variant.pdf" --input "variant=$variant"
 done
+compile tests/fonts.typ build/fonts-custom.pdf --input variant=custom
 for variant in whitespace-all styled-blank names-only mixed-ids single-whitespace \
   visible-container assignment-whitespace assignment-only-blank-id; do
   compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"

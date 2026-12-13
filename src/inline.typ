@@ -1,141 +1,5 @@
-#import "design.typ": zero, monash-black
-#let sequence-func = [].func()
-#let symbol-func = [~].func()
-#let styled-func = text(fill: monash-black)[].func()
-#let context-func = (context []).func()
-#let counter-update-func = counter("unofficial-monash-report-probe").step().func()
-#let state-update-func = state("unofficial-monash-report-probe", 0).update(0).func()
-#let stateful-funcs = (footnote, counter-update-func, state-update-func)
-#let inline-wrappers = (
-  emph, strong, underline, strike, overline, smallcaps, sub, super, highlight,
-)
-#let safe-leaves = ([ ].func(), linebreak, parbreak, h, smartquote)
-#let has-unsafe(node) = {
-  let value-unsafe(value) = if type(value) == content {
-    has-unsafe(value)
-  } else if type(value) == array {
-    value.any(value-unsafe)
-  } else { false }
-  if type(node) != content or node == [] {
-    false
-  } else if node.has("label") or node.func() in stateful-funcs {
-    true
-  } else if node.func() == sequence-func {
-    node.children.any(has-unsafe)
-  } else if node.func() == styled-func {
-    has-unsafe(node.child)
-  } else if node.func() in safe-leaves or node.func() in (
-    text, symbol-func, raw, ref, cite, context-func, metadata,
-  ) {
-    false
-  } else {
-    node.fields().values().any(value-unsafe)
-  }
-}
-// Recursively strip footnotes, labels, and counter/state updates inside math ASTs.
-#let sanitize-math(node) = if type(node) != content or node == [] {
-  node
-} else if node.func() in stateful-funcs {
-  []
-} else if node.func() == sequence-func {
-  node.children.map(sanitize-math).join()
-} else if node.func() == styled-func {
-  if node.has("label") or has-unsafe(node.child) { sanitize-math(node.child) } else { node }
-} else if not has-unsafe(node) {
-  node
-} else if node.func() == math.frac {
-  math.frac(sanitize-math(node.num), sanitize-math(node.denom))
-} else if node.func() == math.attach {
-  let fields = node.fields()
-  let base = sanitize-math(fields.remove("base"))
-  let _ = fields.remove("label", default: none)
-  let clean = (:)
-  for (k, v) in fields { clean.insert(k, sanitize-math(v)) }
-  math.attach(base, ..clean)
-} else if node.func() == math.accent {
-  math.accent(sanitize-math(node.base), node.accent)
-} else if node.has("body") {
-  sanitize-math(node.body)
-} else {
-  []
-}
-// Strip footnotes, labels, and counter/state updates before measuring or rendering
-// headings in running heads and contents entries, while keeping @ref and #context.
-#let sanitize-head(node) = if type(node) != content or node == [] {
-  node
-} else if node.func() in stateful-funcs {
-  []
-} else if node.func() == sequence-func {
-  node.children.map(sanitize-head).join()
-} else if node.func() == styled-func {
-  if node.has("label") or has-unsafe(node.child) { sanitize-head(node.child) } else { node }
-} else if node.func() in safe-leaves {
-  if not node.has("label") {
-    node
-  } else if node.func() == h {
-    h(node.amount)
-  } else if node.func() == smartquote {
-    smartquote(double: node.at("double", default: true))
-  } else { node.func()() }
-} else if node.func() == text {
-  if node.has("text") { text(node.text) } else { [] }
-} else if node.func() == symbol-func {
-  if node.has("label") and node.has("text") { text(node.text) } else { node }
-} else if node.func() == ref {
-  if node.has("label") {
-    let fields = node.fields()
-    let target = fields.remove("target")
-    let _ = fields.remove("label", default: none)
-    ref(target, ..fields)
-  } else { node }
-} else if node.func() == cite {
-  if node.has("label") {
-    let fields = node.fields()
-    let key = fields.remove("key")
-    let _ = fields.remove("label", default: none)
-    cite(key, ..fields)
-  } else { node }
-} else if node.func() == context-func {
-  node
-} else if node.func() in inline-wrappers {
-  let fn = node.func()
-  let fields = node.fields()
-  let inner = fields.remove("body")
-  let _ = fields.remove("label", default: none)
-  fn(..fields, sanitize-head(inner))
-} else if node.func() == link {
-  link(node.dest, sanitize-head(node.body))
-} else if node.func() == raw {
-  let fields = node.fields()
-  let source = fields.remove("text")
-  let _ = fields.remove("label", default: none)
-  raw(..fields, source)
-} else if node.func() == math.equation {
-  if not has-unsafe(node) {
-    node
-  } else {
-    let fields = node.fields()
-    let inner = fields.remove("body")
-    let _ = fields.remove("label", default: none)
-    math.equation(..fields, sanitize-math(inner))
-  }
-} else if node.func() == box {
-  let inner = node.at("body", default: none)
-  if not has-unsafe(node) {
-    node
-  } else {
-    let fields = node.fields()
-    let _ = fields.remove("body", default: none)
-    let _ = fields.remove("label", default: none)
-    box(..fields, sanitize-head(inner))
-  }
-} else if node.func() == metadata {
-  if node.has("label") { [] } else { node }
-} else if node.has("body") {
-  sanitize-head(node.body)
-} else {
-  []
-}
+#import "design.typ": zero
+#import "sanitize.typ": sequence-func, stateful-funcs, inline-wrappers
 // Flatten inline content into spaces, styled text pieces, and atomic inline items.
 #let inline-tokens(node, wrap: x => x) = if node == none or node == [] {
   ()
@@ -188,16 +52,18 @@
 }
 #let render-group(group) = group.map(token => token.content).join()
 #let render-groups(groups) = groups.map(render-group).join([ ])
-// Count wrapped lines accurately, accounting for paragraph leading between lines.
-#let wrapped-lines(body, budget) = {
-  let one = measure([A]).height
-  let step = measure([A\ A]).height - one
-  let h = measure(width: budget, body).height
+// Tag probe strings measured inside `show text` so they bypass recursion without
+// leaving any internal label in the rendered document.
+#let probe-text(s) = [#text(s)<monash-soft-broken>]
+#let wrapped-lines(s, budget) = {
+  let one = measure(probe-text("A")).height
+  let step = measure([#probe-text("A")\ #probe-text("A")]).height - one
+  let h = measure(width: budget, probe-text(s)).height
   if step <= zero { 1 } else { 1 + calc.round((h - one) / step) }
 }
 // Break only indivisible runs wider than `budget`, keeping native CJK breaks intact.
 #let fix-segment(seg, budget) = {
-  let sw = measure(seg).width
+  let sw = measure(probe-text(seg)).width
   if budget <= zero or sw <= budget { return seg }
   let lines = wrapped-lines(seg, budget)
   if lines <= 1 { return seg.clusters().join("\u{200b}") }
@@ -207,47 +73,40 @@
   let mid = calc.quo(cs.len(), 2)
   fix-segment(cs.slice(0, mid).join(), budget) + fix-segment(cs.slice(mid).join(), budget)
 }
-// Insert soft zero-width break opportunities only where Typst cannot wrap a run
-// within `budget`, checking each hyphen/slash segment before verifying the whole token.
-#let break-long-token(tok, budget) = {
-  let w = measure(tok).width
-  if budget <= zero or w <= budget { return tok }
-  let segs = tok.text.matches(regex("[^-/]+[-/]?|[-/]")).map(m => m.text)
+// Insert soft break opportunities into one overflowing token, preserving hyphen/slash
+// breaks when they suffice and falling back to cluster breaks otherwise.
+#let break-long-str(s, budget) = {
+  let w = measure(probe-text(s)).width
+  if budget <= zero or w <= budget { return s }
+  let segs = s.matches(regex("[^-/]+[-/]?|[-/]")).map(m => m.text)
   let out = segs.map(seg => fix-segment(seg, budget)).join(default: "")
   if wrapped-lines(out, budget) < calc.ceil(w / budget) {
-    tok.text.clusters().join("\u{200b}")
+    s.clusters().join("\u{200b}")
   } else { out }
 }
-// Minimum character length of a single non-space token that could exceed `budget`.
-#let min-overflow-chars(budget) = {
-  let wide = calc.max(measure("W").width, text.size) * 1.3
-  if wide <= zero or budget <= zero { 2 } else { calc.max(2, calc.floor(budget / wide)) }
-}
-// True if `node` may contain a non-whitespace token wider than `budget`.
-#let has-long-token(node, budget) = if budget <= zero or node == none or node == [] {
-  false
-} else if type(node) == str {
-  node.matches(regex("[^ \t\r\n]+")).any(m => measure(m.text).width > budget)
-} else if node.func() == text and node.has("text") {
-  has-long-token(node.text, budget)
-} else if node.func() == raw {
-  node.text.matches(regex("[^ \t\r\n]+")).any(m => measure(raw(m.text)).width > budget)
-} else if node.func() == sequence-func {
-  node.children.any(child => has-long-token(child, budget))
-} else if node.func() == styled-func {
-  if has-unsafe(node.child) {
-    // Cannot safely measure `node` without replaying nested effects; check conservatively.
-    true
-  } else {
-    let styled-w = measure(node).width
-    if styled-w <= zero { false } else {
-      let base = measure(node.child).width
-      let factor = if base > zero { styled-w / base } else { 1.0 }
-      if factor <= 0 { false } else { has-long-token(node.child, budget / factor) }
+// Measure each text node in its actual styled font and slice only overflowing tokens,
+// leaving surrounding multi-word text contiguous so user show rules keep matching.
+#let soft-break-text(it, budget) = {
+  let s = it.text
+  if budget <= zero or s.contains("\u{200b}") or measure(probe-text(s)).width <= budget {
+    return it
+  }
+  let out = ()
+  let cursor = 0
+  let changed = false
+  for m in s.matches(regex("[^ \t\r\n]+")) {
+    if measure(probe-text(m.text)).width > budget {
+      let rep = break-long-str(m.text, budget)
+      if rep != m.text {
+        if m.start > cursor { out.push(s.slice(cursor, m.start)) }
+        out.push(rep)
+        cursor = m.end
+        changed = true
+      }
     }
   }
-} else if node.func() in inline-wrappers or node.func() == link {
-  has-long-token(node.body, budget)
-} else {
-  false
+  if not changed { it } else {
+    if cursor < s.len() { out.push(s.slice(cursor)) }
+    out.join()
+  }
 }

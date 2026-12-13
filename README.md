@@ -367,7 +367,11 @@ Your answer.
 Typst prints a warning for each listed family that is not installed and then
 uses the next one. macOS has Helvetica Neue and STIX Two; on other systems
 expect a few warnings, or set `font`, `heading-font`, `math-font` and
-`code-font` yourself to fonts you have.
+`code-font` yourself to fonts you have. To silence missing-font warnings while
+keeping the installed families from `monash-fonts`, pass your local font list
+with `--input "monash-fonts=$(typst fonts | tr '\n' '|')"`: both `auto` and
+the built-in `monash-fonts` stacks then filter to installed families, while any
+custom explicit font argument is passed to Typst unchanged.
 
 ## Design
 

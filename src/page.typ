@@ -1,7 +1,8 @@
 #import "design.typ": *
 #import "options.typ": present
 #import "labels.typ": default-labels
-#import "inline.typ": word-groups, render-groups, sanitize-head
+#import "inline.typ": word-groups, render-groups
+#import "sanitize.typ": sanitize-head
 #let config = state("unofficial-monash-report-config", none)
 #let in-outline = state("unofficial-monash-report-outline", false)
 #let current-config() = {
@@ -62,7 +63,9 @@
     }
   }
 }
-#let furniture(o, left-text, right-text, top-rule: false, left-prefix: none) = {
+#let furniture(
+  o, left-text, right-text, top-rule: false, left-prefix: none, left-hloc: none,
+) = {
   set text(
     top-edge: compact-top-edge, bottom-edge: zero, font: o.heading-font,
     size: furniture-size, fill: monash-grey, hyphenate: false,
@@ -70,7 +73,7 @@
   set par(justify: false, leading: zero)
   show linebreak: [ ]
   show footnote: none
-  let left-clean = sanitize-head(left-text)
+  let left-clean = sanitize-head(left-text, hloc: left-hloc)
   let right-clean = sanitize-head(right-text)
   let prefix-clean = if left-prefix != none { sanitize-head(left-prefix) } else { none }
   // Each side keeps to one line. A side shorter than half the width leaves the rest
@@ -135,7 +138,8 @@
       [#numbering(item.numbering, ..counter(heading).at(item.location()))#h(number-gap)]
     }
     let current = if item != none { item.body }
-    furniture(o, current, o.short-title, left-prefix: prefix)
+    let hloc = if item != none { item.location() }
+    furniture(o, current, o.short-title, left-prefix: prefix, left-hloc: hloc)
   }
 }
 #let footer(o) = context furniture(o, o.short-title, counter(page).display(), top-rule: true)
