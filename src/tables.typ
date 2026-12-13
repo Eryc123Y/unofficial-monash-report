@@ -101,15 +101,13 @@
   let fr-span-need = zero
   let occupied = ()
   let row-owner = (:)
-  let cursors = (:)
+  let (row, col) = (0, 0)
   let row-blocked(owners, ry, gid) = {
     let owner = owners.at(str(ry), default: none)
     owner != none and owner != gid
   }
   for entry in table-entries(it.children).first() {
     let gid = entry.gid
-    let gkey = str(gid)
-    let (row, col) = cursors.at(gkey, default: (0, 0))
     let cell = entry.cell
     let is-cell = cell.func() == table.cell
     let has-x = is-cell and cell.has("x") and cell.x != auto
@@ -182,7 +180,6 @@
     if not has-x and not has-y {
       col = x + cspan
       if col >= ncols { col = 0; row += 1 }
-      cursors.insert(gkey, (row, col))
     }
   }
   let (fr-nat, auto-sum) = (fr-span-need, zero)

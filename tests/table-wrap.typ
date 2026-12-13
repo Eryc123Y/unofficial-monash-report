@@ -318,6 +318,27 @@
   columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
   [A], table.footer([H]),
 )
+// Mid-body automatic/explicit/multi-row/rowspan headers advance the shared cursor cleanly.
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  [A], table.header([H]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("hauto-x")X], [#mark("hauto-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  [A], table.header(table.cell(x: 0)[H]), [B],
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("hx-x")X], [#mark("hx-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  [A], table.header([H], [I], [J]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("hmult-x")X], [#mark("hmult-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  [A], table.header(table.cell(rowspan: 2)[H]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("hrows-x")X], [#mark("hrows-y")Y#lorem(20)],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -517,10 +538,11 @@
       message: prefix + " 20% horizontal padding/inset was discarded in auto floor",
     )
   }
-  for prefix in ("phdr", "ahdr", "mhdr", "pftr") {
+  for prefix in ("phdr", "ahdr", "mhdr", "pftr", "hauto", "hx", "hmult", "hrows") {
     assert(
-      at(prefix + "-y").x >= at(prefix + "-x").x + 300pt - 0.5pt,
-      message: prefix + " partial header/footer boundary shifted col 0 box into col 1",
+      at(prefix + "-y").x >= at(prefix + "-x").x + 300pt - 0.5pt
+        and calc.abs((at(prefix + "-y").y - at(prefix + "-x").y).pt()) < 1,
+      message: prefix + " partial/mid-body header/footer shifted col 0 box into col 1",
     )
   }
   assert(
