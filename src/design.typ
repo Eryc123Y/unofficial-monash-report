@@ -19,10 +19,11 @@
 )
 // Typst has no font-enumeration API. Only name families known to be available.
 #let embedded-fonts = ("Libertinus Serif", "New Computer Modern Math", "DejaVu Sans Mono")
+#let has-font-inventory = "monash-fonts" in sys.inputs
 #let available-fonts = sys.inputs.at("monash-fonts", default: "").split("|") + embedded-fonts
-#let resolve-font(value, stack) = if value != auto { value } else {
+#let resolve-font(value, stack) = if value == auto or (value == stack and has-font-inventory) {
   stack.filter(family => family in available-fonts)
-}
+} else { value }
 #let body-size = 11pt
 // Body-level sizes below are for 11pt text; `scaled` keeps them in proportion to the
 // document's `font-size`. Cover, title block and page furniture stay fixed.

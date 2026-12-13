@@ -38,7 +38,7 @@
       let prefix = it.prefix()
       let numbered = prefix not in (none, [], "")
       let leader = if major { [] } else { box(width: 1fr, text(fill: monash-grey, repeat[.])) }
-      let heading-body = sanitize-head(it.element.body, keep-box-labels: true)
+      let heading-body = sanitize-head(it.element.body)
       let cells = (
         if numbered { (if major { text(fill: o.accent, prefix) } else { prefix },) } else { () }
       ) + ([#heading-body #leader], align(bottom, it.page()))

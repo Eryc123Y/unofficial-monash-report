@@ -36,15 +36,19 @@
   columns: (140pt, 140pt, 140pt), column-gutter: (30pt, 30pt),
   [Left], [Middle], [Right#mark("full-gutter-right")],
 )
-// Font-relative em tracks and gutters resolve cleanly against absolute widths.
+// Font-relative em tracks, gutters, and insets resolve cleanly against absolute widths.
 #table(
   columns: (10em, 1fr), column-gutter: 1em,
   [Fixed em], [#("W" * 40)#mark("em-right")],
 )
-// User text show rules stay intact on table cells that already fit.
+#table(columns: 2, inset: 1em, [First], [Second])
+// Zero-width styled runs never trigger division by zero.
+#table(columns: (50pt, 1fr), [#text(size: 0pt)[X] Hello there], [B])
+// User text show rules stay intact on fitting cells and mixed cells with long tokens.
 #[
   #show "New York": [#metadata((ny-replaced: true))NYC]
   #table([New York])
+  #table(columns: (1fr, 1fr), [New York #("W" * 35)#mark("ny-mix-end")], [B])
 ]
 // Overlong first/middle hyphen and slash runs wrap cleanly without overlapping col 2.
 #table(
@@ -55,10 +59,18 @@
   columns: (1fr, 1fr),
   [#("W" * 25 + "/abc")#mark("slash-tok-end")], [#mark("slash-col2")#lorem(20)],
 )
-// Mixed auto + fr tracks keep fr content inside page bounds without clipping.
+// Mixed auto + fr tracks (including weighted 10fr and multi-col auto spans) stay in bounds.
 #table(
   columns: (auto, 1fr), align: left,
   [#lorem(50)], [#mark("mix1-start")#("W" * 18)#mark("mix1-end")],
+)
+#table(
+  columns: (auto, 10fr), align: left,
+  [#("W" * 17)], [#("W" * 30)#mark("mix10-end")],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left,
+  table.cell(colspan: 2)[#lorem(30)], [#mark("mixspan-start")#("W" * 18)#mark("mixspan-end")],
 )
 #table(
   columns: (auto, 1fr, 1fr), align: left,
@@ -118,7 +130,8 @@
   let right-edge = page.width - page.margin.right
   for name in (
     "wrap-right", "wide-left", "wide-right", "short-gutter-right", "full-gutter-right",
-    "em-right", "hyph-end", "hyph-right-end", "slash-tok-end", "mix1-start", "mix1-end",
+    "em-right", "ny-mix-end", "hyph-end", "hyph-right-end", "slash-tok-end",
+    "mix1-start", "mix1-end", "mix10-end", "mixspan-start", "mixspan-end",
     "mix2-start", "mix2-end", "mix3-c1", "mix4-end", "m1-c1-start", "m1-c1-end",
     "omit-start", "omit-end", "span-end", "raw-end", "cjk-end", "cjk-x",
     "slash-end", "slash-x", "nbsp-end", "nbsp-x",
@@ -132,16 +145,17 @@
     calc.abs((at("short-gutter-right").x - at("full-gutter-right").x).pt()) < 0.5,
     message: "short column-gutter differed from repeated gutter",
   )
-  // User show "New York": [NYC] remained active inside table.
+  // User show "New York": [NYC] remained active in both plain and mixed cells.
   let ny-hits = query(metadata)
     .filter(m => type(m.value) == dictionary and m.value.at("ny-replaced", default: false))
-  assert.eq(ny-hits.len(), 1, message: "user text show rule broken inside table")
+  assert.eq(ny-hits.len(), 2, message: "user text show rule broken inside table")
   // First/intermediate wrapped lines stay left of col 2 (verify multi-line break occurred).
   assert(at("hyph-end").y > at("hyph-right-start").y + 20pt, message: "W*45-end did not wrap")
   assert(at("hyph-end").x < at("hyph-right-start").x, message: "W*45-end overlapped RIGHT")
   assert(at("slash-tok-end").y > at("slash-col2").y + 10pt, message: "W*25/abc did not wrap")
   assert(at("mix3-c1").x < at("mix3-c2").x, message: "(auto, 1fr) col 1 overlapped NEXT")
   assert(at("mix1-start").x < right-edge - 80pt, message: "(auto, 1fr) clipped fr column")
+  assert(at("mixspan-start").x < right-edge - 80pt, message: "(auto, auto, 1fr) clipped fr")
   assert(at("mix2-start").x < right-edge - 120pt, message: "(auto, 1fr, 1fr) clipped span")
   assert(at("m1-c1-end").x < at("m1-c2-start").x, message: "col 1 overlapped col 2")
   let cjk-size = query(metadata)

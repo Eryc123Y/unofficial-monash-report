@@ -2,43 +2,73 @@
 #let sequence-func = [].func()
 #let symbol-func = [~].func()
 #let styled-func = text(fill: monash-black)[].func()
+#let context-func = (context []).func()
+#let counter-update-func = counter("unofficial-monash-report-probe").step().func()
+#let state-update-func = state("unofficial-monash-report-probe", 0).update(0).func()
+#let stateful-funcs = (footnote, counter-update-func, state-update-func)
 #let inline-wrappers = (
   emph, strong, underline, strike, overline, smallcaps, sub, super, highlight,
 )
 #let safe-leaves = ([ ].func(), linebreak, parbreak, h, smartquote)
-// True when `node` or any descendant carries a label, footnote, counter/state update,
-// or other non-allowlisted element that must not be replayed in running heads.
-#let has-unsafe(node, keep-box-labels: false) = if type(node) != content or node == [] {
-  false
-} else if node.func() == sequence-func {
-  node.children.any(child => has-unsafe(child, keep-box-labels: keep-box-labels))
-} else if node.func() == styled-func {
-  has-unsafe(node.child, keep-box-labels: keep-box-labels)
-} else if node.has("label") and not (keep-box-labels and node.func() == box) {
-  true
-} else if node.func() in safe-leaves or node.func() in (text, symbol-func, raw, math.equation) {
-  false
-} else if node.func() in inline-wrappers or node.func() == link {
-  has-unsafe(node.body, keep-box-labels: keep-box-labels)
-} else if node.func() == box {
-  has-unsafe(node.at("body", default: none), keep-box-labels: keep-box-labels)
-} else if node.func() == metadata {
-  false
-} else {
-  true
+#let has-unsafe(node) = {
+  let value-unsafe(value) = if type(value) == content {
+    has-unsafe(value)
+  } else if type(value) == array {
+    value.any(value-unsafe)
+  } else { false }
+  if type(node) != content or node == [] {
+    false
+  } else if node.has("label") or node.func() in stateful-funcs {
+    true
+  } else if node.func() == sequence-func {
+    node.children.any(has-unsafe)
+  } else if node.func() == styled-func {
+    has-unsafe(node.child)
+  } else if node.func() in safe-leaves or node.func() in (
+    text, symbol-func, raw, ref, cite, context-func, metadata,
+  ) {
+    false
+  } else {
+    node.fields().values().any(value-unsafe)
+  }
 }
-// Strip footnotes, labels, counter/state updates, and unknown stateful nodes before
-// measuring or rendering content inside running heads or contents entries.
-#let sanitize-head(node, keep-box-labels: false) = if type(node) != content or node == [] {
+// Recursively strip footnotes, labels, and counter/state updates inside math ASTs.
+#let sanitize-math(node) = if type(node) != content or node == [] {
   node
-} else if node.func() == footnote {
+} else if node.func() in stateful-funcs {
   []
 } else if node.func() == sequence-func {
-  node.children.map(child => sanitize-head(child, keep-box-labels: keep-box-labels)).join()
+  node.children.map(sanitize-math).join()
 } else if node.func() == styled-func {
-  if has-unsafe(node.child, keep-box-labels: keep-box-labels) {
-    sanitize-head(node.child, keep-box-labels: keep-box-labels)
-  } else { node }
+  if node.has("label") or has-unsafe(node.child) { sanitize-math(node.child) } else { node }
+} else if not has-unsafe(node) {
+  node
+} else if node.func() == math.frac {
+  math.frac(sanitize-math(node.num), sanitize-math(node.denom))
+} else if node.func() == math.attach {
+  let fields = node.fields()
+  let base = sanitize-math(fields.remove("base"))
+  let _ = fields.remove("label", default: none)
+  let clean = (:)
+  for (k, v) in fields { clean.insert(k, sanitize-math(v)) }
+  math.attach(base, ..clean)
+} else if node.func() == math.accent {
+  math.accent(sanitize-math(node.base), node.accent)
+} else if node.has("body") {
+  sanitize-math(node.body)
+} else {
+  []
+}
+// Strip footnotes, labels, and counter/state updates before measuring or rendering
+// headings in running heads and contents entries, while keeping @ref and #context.
+#let sanitize-head(node) = if type(node) != content or node == [] {
+  node
+} else if node.func() in stateful-funcs {
+  []
+} else if node.func() == sequence-func {
+  node.children.map(sanitize-head).join()
+} else if node.func() == styled-func {
+  if node.has("label") or has-unsafe(node.child) { sanitize-head(node.child) } else { node }
 } else if node.func() in safe-leaves {
   if not node.has("label") {
     node
@@ -51,35 +81,58 @@
   if node.has("text") { text(node.text) } else { [] }
 } else if node.func() == symbol-func {
   if node.has("label") and node.has("text") { text(node.text) } else { node }
+} else if node.func() == ref {
+  if node.has("label") {
+    let fields = node.fields()
+    let target = fields.remove("target")
+    let _ = fields.remove("label", default: none)
+    ref(target, ..fields)
+  } else { node }
+} else if node.func() == cite {
+  if node.has("label") {
+    let fields = node.fields()
+    let key = fields.remove("key")
+    let _ = fields.remove("label", default: none)
+    cite(key, ..fields)
+  } else { node }
+} else if node.func() == context-func {
+  node
 } else if node.func() in inline-wrappers {
   let fn = node.func()
   let fields = node.fields()
   let inner = fields.remove("body")
   let _ = fields.remove("label", default: none)
-  fn(..fields, sanitize-head(inner, keep-box-labels: keep-box-labels))
+  fn(..fields, sanitize-head(inner))
 } else if node.func() == link {
-  link(node.dest, sanitize-head(node.body, keep-box-labels: keep-box-labels))
+  link(node.dest, sanitize-head(node.body))
 } else if node.func() == raw {
   let fields = node.fields()
   let source = fields.remove("text")
   let _ = fields.remove("label", default: none)
   raw(..fields, source)
 } else if node.func() == math.equation {
-  if node.has("label") {
+  if not has-unsafe(node) {
+    node
+  } else {
     let fields = node.fields()
     let inner = fields.remove("body")
     let _ = fields.remove("label", default: none)
-    math.equation(..fields, inner)
-  } else { node }
+    math.equation(..fields, sanitize-math(inner))
+  }
 } else if node.func() == box {
   let inner = node.at("body", default: none)
-  if (keep-box-labels or not node.has("label")) and not has-unsafe(
-    inner, keep-box-labels: keep-box-labels,
-  ) { node } else { sanitize-head(inner, keep-box-labels: keep-box-labels) }
+  if not has-unsafe(node) {
+    node
+  } else {
+    let fields = node.fields()
+    let _ = fields.remove("body", default: none)
+    let _ = fields.remove("label", default: none)
+    box(..fields, sanitize-head(inner))
+  }
 } else if node.func() == metadata {
   if node.has("label") { [] } else { node }
 } else if node.has("body") {
-  sanitize-head(node.body, keep-box-labels: keep-box-labels)
+  sanitize-head(node.body)
 } else {
   []
 }
@@ -94,7 +147,7 @@
     if part != "" { out.push((space: false, content: wrap(part), text: part, wrap: wrap)) }
   }
   out
-} else if node.func() == footnote {
+} else if node.func() in stateful-funcs {
   ()
 } else if node.func() in ([ ].func(), linebreak, parbreak) {
   ((space: true),)
@@ -165,7 +218,12 @@
     tok.text.clusters().join("\u{200b}")
   } else { out }
 }
-// True only if `node` contains a non-whitespace token wider than `budget`.
+// Minimum character length of a single non-space token that could exceed `budget`.
+#let min-overflow-chars(budget) = {
+  let wide = calc.max(measure("W").width, text.size) * 1.3
+  if wide <= zero or budget <= zero { 2 } else { calc.max(2, calc.floor(budget / wide)) }
+}
+// True if `node` may contain a non-whitespace token wider than `budget`.
 #let has-long-token(node, budget) = if budget <= zero or node == none or node == [] {
   false
 } else if type(node) == str {
@@ -177,9 +235,17 @@
 } else if node.func() == sequence-func {
   node.children.any(child => has-long-token(child, budget))
 } else if node.func() == styled-func {
-  let base = measure(node.child).width
-  let factor = if base > zero { measure(node).width / base } else { 1.0 }
-  has-long-token(node.child, budget / factor)
+  if has-unsafe(node.child) {
+    // Cannot safely measure `node` without replaying nested effects; check conservatively.
+    true
+  } else {
+    let styled-w = measure(node).width
+    if styled-w <= zero { false } else {
+      let base = measure(node.child).width
+      let factor = if base > zero { styled-w / base } else { 1.0 }
+      if factor <= 0 { false } else { has-long-token(node.child, budget / factor) }
+    }
+  }
 } else if node.func() in inline-wrappers or node.func() == link {
   has-long-token(node.body, budget)
 } else {

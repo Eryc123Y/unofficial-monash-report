@@ -19,6 +19,11 @@
       student-id: "87654321",
       contribution: [#mark("hyph-top")#("W" * 13 + "-ABC")#mark("hyph-end")],
     ),
+    (
+      name: [C],
+      student-id: "11223344",
+      contribution: [#mark("fn-top")#("W" * 13)#footnote[Cover note.]#mark("fn-end")],
+    ),
   )
 } else {
   let count = if variant == "normal" { 3 } else if variant == "extreme" { 60 } else { 8 }
@@ -95,6 +100,14 @@ Body text.
     assert(
       at("hyph-end").y > at("hyph-top").y + 18pt,
       message: "W*13-ABC did not break its overlong first segment across lines",
+    )
+    assert(
+      at("fn-end").x <= page.width - page.margin.right + 0.5pt,
+      message: "cover contribution with footnote overflowed right margin",
+    )
+    assert(
+      at("fn-end").y > at("fn-top").y + 10pt,
+      message: "W*13 with footnote did not wrap at 12pt",
     )
   } else if variant == "compact" {
     assert.eq(at("fields-start").page, 1, message: "8-author cover should compact onto page 1")

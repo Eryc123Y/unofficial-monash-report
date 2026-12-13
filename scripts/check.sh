@@ -208,29 +208,9 @@ if [[ -f README.md ]]; then
   rm -rf build/readme
   mkdir -p build/readme/assets
   cp tests/assets/placeholder.svg build/readme/assets/logo.svg
-  awk '
-    /^```+typst$/ {n++; in_code=1; kind="strict"; fence=substr($0, 1, index($0, "t") - 1); next}
-    /^```+typ$/ {n++; in_code=1; kind="optin"; fence=substr($0, 1, index($0, "t") - 1); next}
-    in_code && $0 == fence {in_code=0; next}
-    in_code {print > ("build/readme/sample-" kind "-" n ".typ")}
-  ' README.md
-  for file in build/readme/sample-strict-*.typ; do
+  awk '/^```+(typst|typ)$/ {n++; in_code=1; fence=substr($0, 1, index($0, "t") - 1); next} in_code && $0 == fence {in_code=0; next} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
+  for file in build/readme/sample-*.typ; do
     [[ -e "$file" ]] && compile "$file" "${file%.typ}.pdf"
-  done
-  for file in build/readme/sample-optin-*.typ; do
-    if [[ -e "$file" ]]; then
-      if ! log="$(typst compile --root . ${font_flags[@]+"${font_flags[@]}"} --input "monash-fonts=$fonts" "$file" "${file%.typ}.pdf" 2>&1)"; then
-        echo "FAIL  $file"
-        echo "$log"
-        failures=$((failures + 1))
-      elif printf '%s\n' "$log" | rg '^(error|warning):' | rg -vq '^warning: unknown font family:'; then
-        echo "FAIL  unexpected diagnostics from $file"
-        echo "$log"
-        failures=$((failures + 1))
-      else
-        echo "ok    $file"
-      fi
-    fi
   done
 fi
 # Copy only shippable files, so init cannot accidentally use excluded sources.

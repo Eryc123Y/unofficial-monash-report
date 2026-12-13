@@ -1,7 +1,7 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
-#import "inline.typ": break-long-token, has-long-token, sanitize-head
+#import "inline.typ": break-long-token, has-long-token, has-unsafe, min-overflow-chars
 #import "tables.typ": table-columns, horiz-inset, padded-gutters, resolve-mixed-columns
 #import "tables.typ": fixed-width, column-plan
 #let numberer(o, n) = context {
@@ -72,9 +72,11 @@
           let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else {
             2 * default-x
           }
-          let resolved = resolve-mixed-columns(it, cols, gutters, table-x, default-x, size.width)
-          let plan = column-plan(resolved, gutters, table-x, default-x, size.width)
-          let styled = make-table(if resolved != cols { (columns: resolved) } else { (:) })
+          let mixed = resolve-mixed-columns(it, cols, gutters, table-x, default-x, size.width)
+          let plan = column-plan(mixed.columns, mixed.nat, gutters, table-x, default-x, size.width)
+          let styled = make-table(
+            if mixed.columns != cols { (columns: mixed.columns) } else { (:) },
+          )
           show table.cell: cell => context {
             let start = calc.min(cell.x, plan.ncols - 1)
             let end = calc.min(start + cell.colspan, plan.ncols)
@@ -86,11 +88,13 @@
               horiz-inset(cell.inset, plan.default-x)
             } else { plan.table-x }
             let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
-            let safe-body = sanitize-head(cell.body)
-            if measure(safe-body).width <= budget or not has-long-token(safe-body, budget) {
+            let fits-fast = not has-unsafe(cell.body) and measure(cell.body).width <= budget
+            if fits-fast or not has-long-token(cell.body, budget) {
               cell
             } else {
-              show regex("[^ \t\r\n]+"): tok => context break-long-token(tok, budget)
+              let min-chars = min-overflow-chars(budget)
+              let pat = regex("[^ \t\r\n]{" + str(min-chars) + ",}")
+              show pat: tok => context break-long-token(tok, budget)
               cell
             }
           }

@@ -46,7 +46,8 @@
   }
   out
 }
-// Cap overflowing `auto` tracks in mixed `auto`+`fr` tables so `fr` tracks keep room.
+// Cap overflowing `auto` tracks in mixed `auto`+`fr` tables (including multi-column
+// auto and fr spans) and return resolved tracks plus measured column widths.
 #let resolve-mixed-columns(it, columns, gutters, table-x, default-x, available) = {
   let ncols = columns.len()
   let (fixed-sum, auto-count, fr-count, fr-total) = (zero, 0, 0, 0.0)
@@ -59,7 +60,7 @@
       fr-total += track / 1fr
     } else { auto-count += 1 }
   }
-  if auto-count == 0 or fr-total <= 0 { return columns }
+  if auto-count == 0 or fr-total <= 0 { return (columns: columns, nat: none) }
   let rem = calc.max(zero, available - fixed-sum - gutters.sum(default: zero))
   let nat = (zero,) * ncols
   let fr-span-need = zero
@@ -89,10 +90,23 @@
       nat.at(x) = calc.max(nat.at(x), w)
     } else {
       let span-tracks = columns.slice(x, x + cspan)
+      let span-g = gutters.slice(x, x + cspan - 1).sum(default: zero)
       if span-tracks.all(t => type(t) == fraction and t > 0fr) {
         let span-f = span-tracks.map(t => t / 1fr).sum()
-        let span-g = gutters.slice(x, x + cspan - 1).sum(default: zero)
         fr-span-need = calc.max(fr-span-need, calc.max(zero, w - span-g) * (fr-total / span-f))
+      } else {
+        let span-fixed = span-tracks.map(t => {
+          let f = fixed-track(t, available)
+          if f == none { zero } else { f }
+        }).sum(default: zero)
+        let auto-idx = range(x, x + cspan).filter(j => {
+          let t = columns.at(j)
+          fixed-track(t, available) == none and type(t) != fraction
+        })
+        if auto-idx.len() > 0 {
+          let each = calc.max(zero, w - span-g - span-fixed) / auto-idx.len()
+          for j in auto-idx { nat.at(j) = calc.max(nat.at(j), each) }
+        }
       }
     }
     col = x + cspan
@@ -104,7 +118,7 @@
       fr-nat = calc.max(fr-nat, nat.at(j) * (fr-total / (track / 1fr)))
     } else if fixed-track(track, available) == none { auto-sum += nat.at(j) }
   }
-  if auto-sum + fr-nat <= rem { return columns }
+  if auto-sum + fr-nat <= rem { return (columns: columns, nat: nat) }
   let fr-reserve = calc.min(fr-nat, rem * fr-count / (auto-count + fr-count))
   let auto-pool = calc.max(min-cell-budget * auto-count, rem - fr-reserve)
   let auto-share = auto-pool / auto-count
@@ -117,10 +131,11 @@
   let wide-cap = if wide-count > 0 {
     calc.max(min-cell-budget, (auto-pool - used-small) / wide-count)
   } else { auto-share }
-  columns.enumerate().map(((j, track)) => {
+  let resolved = columns.enumerate().map(((j, track)) => {
     let is-auto = fixed-track(track, available) == none and type(track) != fraction
     if is-auto and nat.at(j) > auto-share { wide-cap } else { track }
   })
+  (columns: resolved, nat: nat)
 }
 // Width needed by explicit fixed column tracks and gutters alone.
 #let fixed-width(it, available) = {
@@ -132,8 +147,9 @@
   })
   (fixed + gutters).sum(default: zero)
 }
-// Per-column track budgets used to insert soft breaks only into overflowing cell tokens.
-#let column-plan(columns, gutters, table-x, default-x, available) = {
+// Per-column track budgets, allocating fr tracks strictly proportionally (fr / fr-total)
+// after subtracting fixed tracks, gutters, and any remaining auto columns.
+#let column-plan(columns, nat, gutters, table-x, default-x, available) = {
   let ncols = columns.len()
   let gutter-sum = gutters.sum(default: zero)
   let (fixed-sum, auto-count, fr-total) = (zero, 0, 0.0)
@@ -148,14 +164,24 @@
     }
   }
   let rem = calc.max(zero, available - fixed-sum - gutter-sum)
-  let widths = columns.map(track => {
+  let auto-used = if nat != none {
+    columns.enumerate().map(((j, track)) => {
+      if fixed-track(track, available) == none and type(track) != fraction {
+        nat.at(j)
+      } else { zero }
+    }).sum(default: zero)
+  } else { zero }
+  let fr-pool = calc.max(zero, rem - auto-used)
+  let widths = columns.enumerate().map(((j, track)) => {
     let fixed = fixed-track(track, available)
     if fixed != none {
       fixed
     } else if type(track) == fraction and fr-total > 0 {
-      rem * (track / 1fr) / (fr-total + auto-count)
+      fr-pool * ((track / 1fr) / fr-total)
+    } else if nat != none {
+      calc.min(nat.at(j), rem)
     } else {
-      rem / calc.max(1, auto-count + if fr-total > 0 { 1 } else { 0 })
+      rem / calc.max(1, auto-count)
     }
   })
   (ncols: ncols, widths: widths, gutters: gutters, table-x: table-x, default-x: default-x)

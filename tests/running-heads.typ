@@ -31,9 +31,13 @@ Text before the first chapter.#footnote[First note before chapters.]
 = Short Chapter#footnote[Second note inside a chapter heading.] <short-chap>
 #mark("short-body")Short chapter body text.#footnote[Third note in body.]
 #pagebreak()
-#heading(level: 1)[#text(fill: red)[*Styled* <styled-tag>] and #highlight[Note#footnote[Fourth
-  note inside highlight.]] plus #hits.step() with #raw("W" * 60) trailing words]
-See #link(<styled-tag>)[the original styled label].
+#heading(level: 1)[#text(fill: red)[*Styled* <styled-tag>] and #text(fill: blue)[Outer]
+  <outer-styled> with #box[Boxed] <boxed-tag> and #highlight[Note#footnote[Fourth note.]] plus
+  #hits.step() and $x #hits.step() + y#footnote[Fifth math note.]$ with #raw("W" * 60) trailing]
+See #link(<styled-tag>)[inner], #link(<outer-styled>)[outer], and #link(<boxed-tag>)[boxed].
+#pagebreak()
+= Addendum to @short-chap #context [Year 2026]
+Heading with cross-reference and contextual display text.
 #pagebreak()
 #heading(level: 1)[
   A Very Long Chapter on _Heuristic_ Search with $O(V + E log V)$ and *Weighted* Bounds That
@@ -62,11 +66,13 @@ See #link(<styled-tag>)[the original styled label].
     ).height
     assert(height <= math-ref + 0.5pt, message: "math head wrapped: " + repr((height, math-ref)))
   }
-  // Footnote numbering and custom counter steps must never replay in running heads or contents.
-  assert.eq(counter(footnote).final(), (4,), message: "footnote counter corrupted")
-  assert.eq(query(footnote).len(), 4, message: "duplicate footnote created")
-  assert.eq(hits.final().first(), 1, message: "custom counter replayed in running head or contents")
-  assert.eq(query(<styled-tag>).len(), 1, message: "styled heading label duplicated")
+  // Footnote numbering and counter steps (including inside math) must never replay.
+  assert.eq(counter(footnote).final(), (5,), message: "footnote counter corrupted")
+  assert.eq(query(footnote).len(), 5, message: "duplicate footnote created")
+  assert.eq(hits.final().first(), 2, message: "counter replayed in running head or contents")
+  assert.eq(query(<styled-tag>).len(), 1, message: "inner styled heading label duplicated")
+  assert.eq(query(<outer-styled>).len(), 1, message: "outer styled heading label duplicated")
+  assert.eq(query(<boxed-tag>).len(), 1, message: "boxed heading label duplicated")
   if mode == "report" {
     assert.eq(current-chapter(locate(<before-chapters>)), none)
     assert.eq(current-chapter(locate(<after-unoutlined>)).body, [Notation])

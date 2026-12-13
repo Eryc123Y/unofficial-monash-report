@@ -344,7 +344,7 @@ including the Typst web app, and never warns about a missing font.
 The intended look uses Helvetica Neue for headings and STIX Two for text and
 mathematics. To switch it on, add `..monash-fonts` to the show rule:
 
-```typ
+```typst
 #import "@preview/unofficial-monash-report:0.2.0": *
 
 #show: assignment.with(
