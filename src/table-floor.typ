@@ -1,5 +1,5 @@
 #import "design.typ": zero, full
-#import "ast.typ": sequence-func, styled-func, safe-leaves, stateful-funcs
+#import "ast.typ": sequence-func, space-func, styled-func, safe-leaves, stateful-funcs
 #import "ast.typ": symbol-func, inline-wrappers
 #let text-leaves = (text, symbol-func, raw, ref, cite, math.equation, metadata)
 #let abs-length(v) = if type(v) == length {
@@ -37,37 +37,27 @@
     }
   }
 }
-#let measure-container(node, drop-text: false) = {
+#let measure-container(node) = {
   measure({
-    show [ ].func(): linebreak()
-    show text: if drop-text { none } else { widest-word }
+    show space-func: linebreak()
+    show text: widest-word
     show footnote: none
     node
   }).width
 }
-#let fixed-shapes = (box, block, rect, square, circle, ellipse)
-#let is-text-dependent(node) = if type(node) != content or node == [] {
-  false
-} else if node.func() in safe-leaves or node.func() in stateful-funcs or (
-  node.func() in text-leaves
-) {
-  false
-} else if node.func() == sequence-func {
-  node.children.any(is-text-dependent)
-} else if node.func() == styled-func {
-  is-text-dependent(node.child)
-} else if node.func() in fixed-shapes {
-  if node.has("width") and abs-length(node.width) != none {
-    false
-  } else if node.has("body") {
-    node.func() in (box, square, circle, ellipse) or is-text-dependent(node.body)
-  } else { false }
-} else if node.func() in (pad, link, align, move) or node.func() in inline-wrappers {
-  is-text-dependent(node.body)
-} else if node.func() in (image, line, polygon, curve) {
-  false
-} else {
-  true
+// Split a sequence into unbroken inline runs separated by breakable whitespace or breaks.
+#let unbroken-runs(children) = {
+  let runs = ()
+  let cur = ()
+  for c in children {
+    if type(c) == content and c.func() in (space-func, linebreak, parbreak) {
+      if cur.len() > 0 { runs.push(cur); cur = () }
+    } else {
+      cur.push(c)
+    }
+  }
+  if cur.len() > 0 { runs.push(cur) }
+  runs
 }
 // True if `node` contains a non-zero structural container (ignoring 0pt label probes).
 #let has-container(node) = if type(node) != content or node == [] {
@@ -94,43 +84,53 @@
   true
 }
 // Unbreakable minimum horizontal extent of structural containers, boxes, grids,
-// stacks, and opaque graphics, while leaving plain wrappable text at zero.
-#let min-fixed-width(node) = if type(node) != content or node == [] {
-  zero
-} else if node.func() in safe-leaves or node.func() in stateful-funcs or (
-  node.func() in text-leaves
-) {
+// stacks, and opaque graphics, preserving outer style layers while leaving plain
+// wrappable text at zero.
+#let min-fixed-in(node, wrap) = if type(node) != content or node == [] or not has-container(node) {
   zero
 } else if node.func() == sequence-func {
-  node.children.map(min-fixed-width).fold(zero, calc.max)
+  unbroken-runs(node.children).map(run => {
+    let items = run.filter(has-container)
+    if items.len() == 0 {
+      zero
+    } else if items.len() == 1 {
+      min-fixed-in(items.first(), wrap)
+    } else {
+      measure-container(wrap(items.join()))
+    }
+  }).fold(zero, calc.max)
 } else if node.func() == styled-func {
-  if has-container(node.child) {
-    measure-container(node, drop-text: not is-text-dependent(node.child))
-  } else { zero }
+  let st = node.func()
+  let styles = node.styles
+  min-fixed-in(node.child, c => wrap(st(c, styles)))
+} else if node.func() in inline-wrappers {
+  let fn = node.func()
+  let fields = node.fields()
+  let inner = fields.remove("body")
+  let _ = fields.remove("label", default: none)
+  min-fixed-in(inner, c => wrap(fn(..fields, c)))
+} else if node.func() in (link, align, move) {
+  min-fixed-in(node.body, wrap)
 } else if node.func() == pad {
-  let left = if node.has("left") { rel-inset(node.left) } else { zero }
-  let right = if node.has("right") { rel-inset(node.right) } else { zero }
-  let inner = min-fixed-width(node.body)
-  if inner > zero { inner + left + right } else { zero }
-} else if node.func() in (block, rect) {
-  let explicit = if node.has("width") { abs-length(node.width) } else { none }
-  if explicit != none {
-    explicit
-  } else if node.has("width") and type(node.width) in (ratio, relative) {
-    zero
-  } else if node.has("body") {
-    let inner = min-fixed-width(node.body)
-    if inner > zero { inner + node-horiz-inset(node) } else { zero }
+  let inner = min-fixed-in(node.body, wrap)
+  if inner > zero {
+    let fields = node.fields()
+    let _ = fields.remove("body", default: none)
+    let _ = fields.remove("label", default: none)
+    measure(wrap(pad(..fields, box(width: inner)))).width
   } else { zero }
-} else if node.func() == box {
-  let explicit = if node.has("width") { abs-length(node.width) } else { none }
-  if explicit != none {
-    if explicit <= zero { zero } else { explicit }
-  } else if node.has("width") and type(node.width) in (ratio, relative) {
-    zero
-  } else { measure-container(node) }
-} else if node.func() in inline-wrappers or node.func() in (link, align, move) {
-  min-fixed-width(node.body)
+} else if node.func() in (block, rect, box) and node.has("width") and (
+  type(node.width) in (ratio, relative) and abs-length(node.width) == none
+) {
+  zero
+} else if node.func() in (block, rect) and not node.has("width") and node.has("body") {
+  let inner = min-fixed-in(node.body, wrap)
+  if inner > zero {
+    if node.has("inset") {
+      measure(wrap(box(width: inner, inset: node.inset))).width
+    } else { inner }
+  } else { zero }
 } else {
-  measure-container(node)
+  measure-container(wrap(node))
 }
+#let min-fixed-width(node) = min-fixed-in(node, x => x)

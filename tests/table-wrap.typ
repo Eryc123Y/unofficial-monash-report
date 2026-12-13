@@ -102,6 +102,19 @@
   [#mark("mixtok-box")#box(width: 200pt, height: 30pt, stroke: 0.5pt)[BOX]],
   [#mark("mixtok-ok")OK],
 )
+// Auto-width box paired with hyphenated text inside styled wrappers never inflates floor.
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  text(size: 12pt)[#box[1] #("foo-" * 30)],
+  [#mark("stbox0-box")#box(width: 200pt, height: 15pt, stroke: 1pt)[BOX]],
+  [],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left,
+  text(size: 12pt)[#text(style: "italic")[#box[1] #("foo-" * 30)]],
+  [#mark("stbox1-box")#box(width: 200pt, height: 15pt, stroke: 1pt)[BOX]],
+  [#mark("stbox1-ok")OK],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -265,6 +278,14 @@
   assert(
     at("mixtok-ok").x >= at("mixtok-box").x + 200pt,
     message: "styled square + long token squeezed col 2 fixed box",
+  )
+  assert(
+    at("stbox0-box").x + 200pt <= right-edge + 0.5pt,
+    message: "styled box + hyphen text pushed col 2 box past right margin",
+  )
+  assert(
+    at("stbox1-ok").x >= at("stbox1-box").x + 200pt and at("stbox1-ok").x <= right-edge + 0.5pt,
+    message: "nested styled box + hyphen text overlapped col 3 or right margin",
   )
   assert(
     at("grid-col2").x >= at("grid-start").x + 300pt,

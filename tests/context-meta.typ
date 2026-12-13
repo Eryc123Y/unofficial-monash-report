@@ -27,6 +27,20 @@
   [Lab X#sub[#context [2#footnote[HiddenNote]]]]
 } else if variant == "bold-fn" {
   [Lab *#context [Typography#footnote[HiddenNote]]*]
+} else if variant == "rich-fn" {
+  [Lab #context [*Page* #counter(page).display()#footnote[HiddenNote]]]
+} else if variant == "ital-fn" {
+  [Lab #context [_Page_ #counter(page).display()#footnote[HiddenNote]]]
+} else if variant == "grid-fn" {
+  [Lab #context [#grid([Study#footnote[HiddenNote]])]]
+} else if variant == "table-fn" {
+  [Lab #context [#table([Study#footnote[HiddenNote]])]]
+} else if variant == "stack-fn" {
+  [Lab #context [#stack([Study#footnote[HiddenNote]])]]
+} else if variant == "box-fn" {
+  [Lab #context [#box([Study#footnote[HiddenNote]])]]
+} else if variant == "block-fn" {
+  [Lab #context [#block([Study#footnote[HiddenNote]])]]
 } else if mode == "report" {
   [Lab #context [Page #counter(page).display()#footnote[HiddenNote]]]
 } else {
@@ -35,6 +49,7 @@
 #let has-body-notes = variant in (
   "fn-short", "boxed-fn", "height-fn", "fixed-fn", "math-fn",
   "pow-fn", "frac-fn", "sup-fn", "sub-fn", "bold-fn",
+  "rich-fn", "ital-fn", "grid-fn", "table-fn", "stack-fn", "box-fn", "block-fn",
 )
 #show: if mode == "report" {
   report.with(title: [Context Metadata], short-title: short-val, outline: true)

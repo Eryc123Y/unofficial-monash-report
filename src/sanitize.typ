@@ -1,6 +1,7 @@
 #import "design.typ": zero
 #import "ast.typ": *
-#import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math, safe-live-context
+#import "live-context.typ": safe-live-context
+#import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math
 #let tile-style-wrappers = (emph, strong, smallcaps)
 #let trim-pieces(items) = {
   let (a, b) = (0, items.len())
