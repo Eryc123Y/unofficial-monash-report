@@ -1,6 +1,7 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
+#import "inline.typ": min-inline-width
 #let numberer(o, n) = context {
   if o.mode == "report" { chapter-prefixed(n, here()) } else { str(n) }
 }
@@ -25,17 +26,125 @@
   let number = number-at(o, target)
   if supplement in (none, [], "") { [#number] } else { [#supplement #number] }
 }
-// The width a table needs whatever its cells contain: fixed columns and gutters.
-#let fixed-width(table, available) = {
-  let resolve(track) = if type(track) == length { track } else if type(track) == ratio {
-    track * available
-  } else if type(track) == relative { track.ratio * available + track.length } else { zero }
-  let columns = if type(table.columns) == array { table.columns } else { () }
-  let gutter = table.at("column-gutter", default: ())
-  let gutters = if type(gutter) == array { gutter } else {
-    (gutter,) * calc.max(columns.len() - 1, 0)
+#let table-columns(it) = if type(it.columns) == int {
+  (auto,) * it.columns
+} else if type(it.columns) == array {
+  it.columns
+} else { (it.columns,) }
+#let fixed-track(track, available) = if type(track) == length {
+  track
+} else if type(track) == ratio {
+  track * available
+} else if type(track) == relative {
+  track.ratio * available + track.length
+} else { none }
+#let horiz-inset(inset, default-x) = if type(inset) == length {
+  2 * inset
+} else if type(inset) == dictionary {
+  let fallback = inset.at("x", default: inset.at("rest", default: default-x))
+  let left = inset.at("left", default: fallback)
+  let right = inset.at("right", default: fallback)
+  (if type(left) == length { left } else { default-x }) + (
+    if type(right) == length { right } else { default-x }
+  )
+} else { 2 * default-x }
+#let table-cells(children) = {
+  let out = ()
+  for child in children {
+    if child.func() in (table.header, table.footer) {
+      out += table-cells(child.children)
+    } else if child.func() not in (table.hline, table.vline) {
+      out.push(child)
+    }
   }
-  (columns + gutters).map(resolve).sum(default: zero)
+  out
+}
+// Minimum width needed so neither fixed columns nor unbreakable tokens in auto/fr
+// columns overflow `available`. Normal wrappable cells stay below `available`.
+#let min-table-width(it, available) = {
+  let columns = table-columns(it)
+  let ncols = columns.len()
+  if ncols == 0 { return zero }
+  let gutter = it.at("column-gutter", default: ())
+  let gutters = if type(gutter) == array { gutter } else {
+    (gutter,) * calc.max(ncols - 1, 0)
+  }
+  let resolve-gutter(g) = {
+    let value = fixed-track(g, available)
+    if value == none { zero } else { value }
+  }
+  let gutter-widths = gutters.slice(0, calc.min(gutters.len(), calc.max(ncols - 1, 0)))
+    .map(resolve-gutter)
+  let gutter-sum = gutter-widths.sum(default: zero)
+  let default-x = table-body-inset.x
+  let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else { 2 * default-x }
+  let col-min = (zero,) * ncols
+  let spanned = ()
+  let occupied = ()
+  let (row, col) = (0, 0)
+  for cell in table-cells(it.children) {
+    while (row, col) in occupied {
+      col += 1
+      if col >= ncols { col = 0; row += 1 }
+    }
+    let is-cell = cell.func() == table.cell
+    let x = if is-cell and cell.has("x") and cell.x != auto { cell.x } else { col }
+    let y = if is-cell and cell.has("y") and cell.y != auto { cell.y } else { row }
+    let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
+    let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
+    for dy in range(rspan) {
+      for dx in range(cspan) {
+        if dy > 0 or dx > 0 { occupied.push((y + dy, x + dx)) }
+      }
+    }
+    let body = if is-cell { cell.body } else { cell }
+    let cell-x = if is-cell and cell.has("inset") and cell.inset != auto {
+      horiz-inset(cell.inset, default-x)
+    } else { table-x }
+    let needed = min-inline-width(body) + cell-x
+    if cspan == 1 {
+      col-min.at(x) = calc.max(col-min.at(x), needed)
+    } else {
+      spanned.push((start: x, span: cspan, width: needed))
+    }
+    col = x + cspan
+    if col >= ncols { col = 0; row += 1 }
+  }
+  for entry in spanned {
+    let span-gutters = gutter-widths.slice(
+      entry.start, calc.min(entry.start + entry.span - 1, gutter-widths.len()),
+    ).sum(default: zero)
+    let current = range(entry.start, entry.start + entry.span).map(j => {
+      let fixed = fixed-track(columns.at(j), available)
+      if fixed != none { fixed } else { col-min.at(j) }
+    }).sum(default: zero) + span-gutters
+    if entry.width > current {
+      let extra = (entry.width - current) / entry.span
+      for j in range(entry.start, entry.start + entry.span) {
+        if fixed-track(columns.at(j), available) == none { col-min.at(j) += extra }
+      }
+    }
+  }
+  let (fixed-sum, auto-sum, fr-total) = (zero, zero, 0.0)
+  for (j, track) in columns.enumerate() {
+    let fixed = fixed-track(track, available)
+    if fixed != none {
+      fixed-sum += fixed
+    } else if type(track) == fraction {
+      fr-total += track / 1fr
+    } else {
+      auto-sum += col-min.at(j)
+    }
+  }
+  let fr-needed = zero
+  if fr-total > 0 {
+    for (j, track) in columns.enumerate() {
+      if type(track) == fraction and track > 0fr {
+        fr-needed = calc.max(fr-needed, col-min.at(j) * (fr-total / (track / 1fr)))
+      }
+    }
+  }
+  calc.max(fixed-sum + gutter-sum, fixed-sum + gutter-sum + auto-sum + fr-needed)
 }
 #let figure-style(o, body) = {
   let figure-numbering = n => numberer(o, n)
@@ -66,12 +175,15 @@
         ..children,
         table.hline(stroke: table-rule + monash-black),
       )<monash-three-line-table>]
-      // Auto and fractional columns wrap their text. Only fixed widths wider than the
-      // text column shrink the whole table.
+      // Normal wrappable cells wrap at the text width. Fixed widths or unbreakable
+      // tokens wider than the text column shrink the table to fit cleanly.
       layout(size => {
-        let fitted = if fixed-width(it, size.width) > size.width {
-          let ratio = size.width / measure(styled).width * full
-          scale(x: ratio, y: ratio, reflow: true, styled)
+        let needed = min-table-width(it, size.width)
+        let fitted = if size.width > zero and needed > size.width {
+          let wide = block(width: needed, styled)
+          let actual = calc.max(needed, measure(wide).width)
+          let ratio = size.width / actual * full
+          scale(x: ratio, y: ratio, reflow: true, wide)
         } else { styled }
         align(center, fitted)
       })

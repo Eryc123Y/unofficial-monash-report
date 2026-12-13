@@ -21,7 +21,7 @@
         }),
         align(right, text(
           top-edge: body-top-edge, bottom-edge: furniture-bottom-edge, hyphenate: false,
-          font: o.heading-font, size: furniture-size, fill: monash-grey-dark,
+          font: o.heading-font, size: furniture-size, fill: monash-grey,
           (o.unit, o.semester).filter(present).join(linebreak()),
         )),
       )
@@ -39,7 +39,7 @@
   if items.len() > 0 {
     block(above: zero, below: zero, text(
       top-edge: body-top-edge, bottom-edge: body-bottom-edge,
-      font: o.heading-font, size: byline-size, fill: monash-grey-dark, items.join([ · ]),
+      font: o.heading-font, size: byline-size, fill: monash-grey, items.join([ · ]),
     ))
   }
   v(rule-gap)

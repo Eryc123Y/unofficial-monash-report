@@ -1,7 +1,9 @@
 #import "design.typ": *
-#import "options.typ": present, plain
+#import "options.typ": present
 #import "labels.typ": default-labels
+#import "inline.typ": word-groups, render-groups
 #let config = state("unofficial-monash-report-config", none)
+#let in-outline = state("unofficial-monash-report-outline", false)
 #let current-config() = {
   let value = config.get()
   if value == none {
@@ -12,26 +14,54 @@
     )
   } else { value }
 }
-// Fit furniture text on one line of `width`: overlong text is cut after a whole word
-// (or a character, for a single long word) and ends with an ellipsis. Content without
-// text is clipped instead.
-#let one-line(body, width) = {
-  let natural = measure(body).width
-  if natural <= width { return body }
-  let words = plain(body)
-  if words == "" { return box(width: width, clip: true, box(width: natural, body)) }
-  let clusters = words.clusters()
-  let fits(count) = measure(clusters.slice(0, count).join() + "…").width <= width
-  let (low, high) = (0, clusters.len())
+// Character-level fallback when a single text word overflows `width`.
+#let truncate-single(group, width) = {
+  if group.any(token => token.text == none) { return none }
+  let total = group.map(token => token.text.clusters().len()).sum(default: 0)
+  let render(count) = {
+    let left = count
+    let out = ()
+    for token in group {
+      if left <= 0 { break }
+      let clusters = token.text.clusters()
+      let take = calc.min(left, clusters.len())
+      out.push((token.wrap)(clusters.slice(0, take).join(default: "")))
+      left -= take
+    }
+    out.join()
+  }
+  let fits(count) = measure(render(count) + "…").width <= width
+  let (low, high) = (0, total)
   while low < high {
     let middle = calc.ceil((low + high) / 2)
     if fits(middle) { low = middle } else { high = middle - 1 }
   }
-  let words = clusters.slice(0, low).join(default: "").split(" ")
-  if clusters.at(low, default: " ") != " " and words.len() > 1 { words = words.slice(0, -1) }
-  words.join(" ").trim() + "…"
+  if low > 0 { render(low) + "…" } else { none }
 }
-#let furniture(o, left-text, right-text, top-rule: false) = {
+// Fit furniture text on one line of `width`, preserving inline formatting and maths.
+// Overlong content is cut after a whole word (or a character for one long word) with
+// an ellipsis; unbreakable non-text content is clipped instead.
+#let one-line(body, width) = {
+  let natural = measure(body).width
+  if natural <= width { return body }
+  let groups = word-groups(body)
+  if groups.len() == 0 { return box(width: width, clip: true, box(width: natural, body)) }
+  let fits(count) = measure(render-groups(groups.slice(0, count)) + "…").width <= width
+  let (low, high) = (0, groups.len())
+  while low < high {
+    let middle = calc.ceil((low + high) / 2)
+    if fits(middle) { low = middle } else { high = middle - 1 }
+  }
+  if low > 0 {
+    render-groups(groups.slice(0, low)) + "…"
+  } else {
+    let partial = truncate-single(groups.first(), width)
+    if partial != none { partial } else {
+      box(width: width, clip: true, box(width: natural, body))
+    }
+  }
+}
+#let furniture(o, left-text, right-text, top-rule: false, left-prefix: none) = {
   set text(
     top-edge: compact-top-edge, bottom-edge: zero, font: o.heading-font,
     size: furniture-size, fill: monash-grey, hyphenate: false,
@@ -42,16 +72,27 @@
   // to the other side; otherwise both get half.
   let row = layout(size => {
     let available = size.width - furniture-gap
-    let left-width = measure([#left-text]).width
+    let left-full = if left-prefix != none { [#left-prefix#left-text] } else { [#left-text] }
+    let left-width = measure(left-full).width
     let right-width = measure([#right-text]).width
     let widths = if left-width + right-width <= available or left-width <= available / 2 {
       (left-width, available - left-width)
     } else if right-width <= available / 2 {
       (available - right-width, right-width)
     } else { (available / 2, available / 2) }
+    let left-cell = if left-prefix == none or left-width <= widths.first() {
+      one-line(left-full, widths.first())
+    } else {
+      let prefix-width = measure([#left-prefix]).width
+      if widths.first() - prefix-width > measure("…").width {
+        [#left-prefix#one-line([#left-text], widths.first() - prefix-width)]
+      } else {
+        one-line(left-full, widths.first())
+      }
+    }
     grid(
       columns: widths, column-gutter: furniture-gap,
-      align(left, one-line([#left-text], widths.first())),
+      align(left, left-cell),
       align(right, one-line([#right-text], widths.last())),
     )
   })
@@ -65,14 +106,9 @@
 // The level-1 heading named in the running head at `location`: the first on that
 // page, else the last before it. Outline titles (such as "Contents") are skipped.
 #let current-chapter(location) = {
-  let titles = query(outline).filter(item => item.title != none).map(item => {
-    query(heading.where(level: 1).after(item.location())).at(0, default: none)
-  }).filter(item => (
-    item != none and not item.outlined
-  )).map(item => item.location())
   let headings = query(heading.where(level: 1))
     .filter(item => item.location().page() <= location.page())
-    .filter(item => item.location() not in titles)
+    .filter(item => not in-outline.at(item.location()))
   let on-page = headings.filter(item => item.location().page() == location.page())
   if on-page.len() > 0 { on-page.first() } else { headings.at(-1, default: none) }
 }
@@ -90,13 +126,11 @@
     }
   } else {
     let item = current-chapter(here())
-    let current = if item != none {
-      [#if item.numbering != none {
-        numbering(item.numbering, ..counter(heading).at(item.location()))
-        h(number-gap)
-      }#item.body]
+    let prefix = if item != none and item.numbering != none {
+      [#numbering(item.numbering, ..counter(heading).at(item.location()))#h(number-gap)]
     }
-    furniture(o, current, o.short-title)
+    let current = if item != none { item.body }
+    furniture(o, current, o.short-title, left-prefix: prefix)
   }
 }
 #let footer(o) = context furniture(o, o.short-title, counter(page).display(), top-rule: true)
@@ -107,5 +141,10 @@
     header-ascent: header-ascent, footer-descent: footer-descent,
     header: running-head(o), footer: footer(o),
   )
+  show outline: it => {
+    in-outline.update(true)
+    it
+    in-outline.update(false)
+  }
   body
 }

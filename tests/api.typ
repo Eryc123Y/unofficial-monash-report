@@ -19,6 +19,8 @@
   math-font: ("STIX Two Math", "New Computer Modern Math"),
   code-font: ("JetBrains Mono", "DejaVu Sans Mono"),
 ))
+#assert.eq(package.monash-grey-dark, package.monash-grey)
+#assert.eq(package.monash-grey-soft, package.monash-grey-light)
 #assert.eq(type(package.report.with(..package.monash-fonts, title: [Preferred Fonts])), function)
 // check.sh also compiles this file once per invalid argument and checks panic text.
 #let bad = sys.inputs.at("bad", default: "none")

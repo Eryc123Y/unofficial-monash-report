@@ -1,11 +1,12 @@
 // All visual constants live here. Values from the mock use 1 CSS px = .75pt.
 #let monash-blue = rgb("006DAE")
 #let monash-black = rgb("000000")
-#let monash-grey-dark = rgb("5A5A5A")
 #let monash-grey = rgb("5A5A5A")
 #let monash-grey-mid = rgb("969696")
-#let monash-grey-soft = rgb("E6E6E6")
 #let monash-grey-light = rgb("E6E6E6")
+// Public aliases kept for backwards compatibility; internal code uses the names above.
+#let monash-grey-dark = monash-grey
+#let monash-grey-soft = monash-grey-light
 #let body-fonts = ("STIX Two Text", "Libertinus Serif")
 #let math-fonts = ("STIX Two Math", "New Computer Modern Math")
 #let heading-fonts = ("Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "Libertinus Serif")
@@ -97,13 +98,18 @@
 #let code-number-gap = 12pt
 #let square-bullet-size = 3pt
 #let square-bullet-baseline = -0.22em
+#let hollow-bullet-stroke = .6pt
+#let dash-bullet-width = 4.5pt
+#let dash-bullet-height = hairline
+#let dash-bullet-baseline = -0.32em
+#let cover-table-min-scale = .7
 #let footnote-rule-width = 90pt
 // Internal example/test geometry also uses these tokens.
 #let diagram-width = 322.5pt
 #let diagram-height = 126pt
 #let test-wide-width = 550pt
 #let sample-figure-height = 42pt
-#let alternate-accent = monash-grey-dark
+#let alternate-accent = monash-grey
 #let notch-rule() = layout(size => block(width: full, height: notch-depth, above: zero, below: zero,
   curve(
     curve.move((zero, zero)),

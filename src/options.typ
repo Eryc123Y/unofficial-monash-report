@@ -28,7 +28,7 @@
 } else if value.func() == smartquote {
   if value.double { "\"" } else { "'" }
 } else if value.has("text") {
-  value.text
+  if type(value.text) == str { value.text } else { plain-text(value.text) }
 } else if value.has("children") {
   value.children.map(plain-text).join(default: "")
 } else if value.has("body") {
