@@ -88,6 +88,10 @@ for variant in normal long-token small-font extreme; do
   compile tests/cover-layout.typ "build/cover-layout-$variant.pdf" --input "variant=$variant"
 done
 compile tests/fonts.typ build/fonts-custom.pdf --input variant=custom
+for variant in math-short fn-short; do
+  compile tests/context-meta.typ "build/context-meta-$variant.pdf" \
+    --input mode=report --input "variant=$variant"
+done
 for variant in whitespace-all styled-blank names-only mixed-ids single-whitespace \
   visible-container assignment-whitespace assignment-only-blank-id; do
   compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"

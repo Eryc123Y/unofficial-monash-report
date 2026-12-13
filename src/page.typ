@@ -4,8 +4,13 @@
 #import "inline.typ": word-groups, render-groups
 #import "sanitize.typ": sanitize-head
 #let config = state("unofficial-monash-report-config", none)
-#let doc-instance = counter("unofficial-monash-report-instance")
 #let in-outline = state("unofficial-monash-report-outline", false)
+#let title-pages() = {
+  query(metadata)
+    .filter(m => type(m.value) == dictionary and m.value.at("monash-title-page", default: false))
+    .map(m => m.location().page())
+}
+#let assignment-instance(location) = title-pages().filter(p => p <= location.page()).len()
 #let current-config() = {
   let value = config.get()
   if value == none {
@@ -125,8 +130,9 @@
 }
 #let running-head(o) = context {
   if o.mode == "assignment" {
-    if here().page() > 1 {
-      let inst = doc-instance.get().first()
+    let pages = title-pages()
+    if here().page() > 1 and here().page() not in pages {
+      let inst = pages.filter(p => p <= here().page()).len()
       let author-clean = sanitize-head(o.author, hloc: ("author", inst))
       let id-clean = sanitize-head(o.student-id, hloc: ("student-id", inst))
       let author = if present(o.author) and present(o.student-id) {

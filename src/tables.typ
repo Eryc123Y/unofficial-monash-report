@@ -1,5 +1,4 @@
 #import "design.typ": zero, table-body-inset, min-cell-budget
-#import "sanitize.typ": sanitize-head
 #import "table-floor.typ": min-fixed-width
 #let table-columns(it) = if type(it.columns) == int {
   (auto,) * calc.max(it.columns, 1)
@@ -89,7 +88,7 @@
     } else { table-x }
     let floor-w = min-fixed-width(body)
     let w = calc.max(
-      measure(sanitize-head(body)).width, floor-w,
+      measure({ show footnote: none; body }).width, floor-w,
     ) + cell-x
     if cspan == 1 {
       nat.at(x) = calc.max(nat.at(x), w)

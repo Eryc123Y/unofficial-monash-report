@@ -42,99 +42,102 @@
 } else { none }
 // Recursively strip footnotes, labels, context closures, and counter/state updates
 // inside math ASTs while preserving mathematical structure and labeled leaves.
-#let sanitize-math(node, slots, idx) = if type(node) != content or node == [] {
-  (node, idx)
-} else if node.func() in stateful-funcs {
-  ([], idx)
-} else if node.func() == context-func {
-  take-slot(slots, idx)
-} else if node.func() == sequence-func {
-  let (items, next) = map-seq(node.children, sanitize-math, slots, idx)
-  (items.join(), next)
-} else if node.func() == styled-func {
-  if node.has("label") or has-unsafe(node.child) {
-    sanitize-math(node.child, slots, idx)
-  } else { (node, idx) }
-} else if not has-unsafe(node) {
-  (node, idx)
-} else if sanitize-leaf(node) != none {
-  (sanitize-leaf(node), idx)
-} else if node.func() == math.root {
-  let index = node.at("index", default: none)
-  let (c-idx, i1) = if index != none { sanitize-math(index, slots, idx) } else { (none, idx) }
-  let (c-rad, i2) = sanitize-math(node.radicand, slots, i1)
-  (math.root(c-idx, c-rad), i2)
-} else if node.func() == math.frac {
-  let (c-num, i1) = sanitize-math(node.num, slots, idx)
-  let (c-den, i2) = sanitize-math(node.denom, slots, i1)
-  (math.frac(c-num, c-den), i2)
-} else if node.func() == math.binom {
-  let (c-up, i1) = sanitize-math(node.upper, slots, idx)
-  let (c-lo, i2) = map-seq(node.lower, sanitize-math, slots, i1)
-  (math.binom(c-up, ..c-lo), i2)
-} else if node.func() == math.attach {
-  let fields = node.fields()
-  let (base, cur) = sanitize-math(fields.remove("base"), slots, idx)
-  let _ = fields.remove("label", default: none)
-  let clean = (:)
-  for (k, v) in fields {
-    let (cv, next) = sanitize-math(v, slots, cur)
-    clean.insert(k, cv)
-    cur = next
+#let sanitize-math(node, slots, idx, keep-ctx: false) = {
+  let rec(n, s, i) = sanitize-math(n, s, i, keep-ctx: keep-ctx)
+  if type(node) != content or node == [] {
+    (node, idx)
+  } else if node.func() in stateful-funcs {
+    ([], idx)
+  } else if node.func() == context-func {
+    if keep-ctx { (node, idx) } else { take-slot(slots, idx) }
+  } else if node.func() == sequence-func {
+    let (items, next) = map-seq(node.children, rec, slots, idx)
+    (items.join(), next)
+  } else if node.func() == styled-func {
+    if node.has("label") or has-unsafe(node.child) {
+      rec(node.child, slots, idx)
+    } else { (node, idx) }
+  } else if not has-unsafe(node) {
+    (node, idx)
+  } else if sanitize-leaf(node) != none {
+    (sanitize-leaf(node), idx)
+  } else if node.func() == math.root {
+    let index = node.at("index", default: none)
+    let (c-idx, i1) = if index != none { rec(index, slots, idx) } else { (none, idx) }
+    let (c-rad, i2) = rec(node.radicand, slots, i1)
+    (math.root(c-idx, c-rad), i2)
+  } else if node.func() == math.frac {
+    let (c-num, i1) = rec(node.num, slots, idx)
+    let (c-den, i2) = rec(node.denom, slots, i1)
+    (math.frac(c-num, c-den), i2)
+  } else if node.func() == math.binom {
+    let (c-up, i1) = rec(node.upper, slots, idx)
+    let (c-lo, i2) = map-seq(node.lower, rec, slots, i1)
+    (math.binom(c-up, ..c-lo), i2)
+  } else if node.func() == math.attach {
+    let fields = node.fields()
+    let (base, cur) = rec(fields.remove("base"), slots, idx)
+    let _ = fields.remove("label", default: none)
+    let clean = (:)
+    for (k, v) in fields {
+      let (cv, next) = rec(v, slots, cur)
+      clean.insert(k, cv)
+      cur = next
+    }
+    (math.attach(base, ..clean), cur)
+  } else if node.func() == math.accent {
+    let fields = node.fields()
+    let (base, next) = rec(fields.remove("base"), slots, idx)
+    let acc = fields.remove("accent")
+    let _ = fields.remove("label", default: none)
+    (math.accent(base, acc, ..fields), next)
+  } else if node.func() in math-body-funcs {
+    let fn = node.func()
+    let fields = node.fields()
+    let (inner, next) = rec(fields.remove("body"), slots, idx)
+    let _ = fields.remove("label", default: none)
+    (fn(..fields, inner), next)
+  } else if node.func() in math-annot-funcs {
+    let fn = node.func()
+    let (body, i1) = rec(node.body, slots, idx)
+    let annot = node.at("annotation", default: none)
+    let (c-ann, i2) = if annot != none { rec(annot, slots, i1) } else { (none, i1) }
+    (fn(body, c-ann), i2)
+  } else if node.func() in (math.vec, math.cases) {
+    let fn = node.func()
+    let fields = node.fields()
+    let (items, next) = map-seq(fields.remove("children"), rec, slots, idx)
+    let _ = fields.remove("label", default: none)
+    (fn(..fields, ..items), next)
+  } else if node.func() == math.mat {
+    let fields = node.fields()
+    let rows = fields.remove("rows")
+    let _ = fields.remove("label", default: none)
+    let (clean-rows, cur) = ((), idx)
+    for row in rows {
+      let (items, next) = map-seq(row, rec, slots, cur)
+      clean-rows.push(items)
+      cur = next
+    }
+    (math.mat(..fields, ..clean-rows), cur)
+  } else if node.func() == math.class {
+    let (inner, next) = rec(node.body, slots, idx)
+    (math.class(node.class, inner), next)
+  } else if node.func() == math.op {
+    let fields = node.fields()
+    let (inner, next) = rec(fields.remove("text"), slots, idx)
+    let _ = fields.remove("label", default: none)
+    (math.op(..fields, inner), next)
+  } else if node.func() in inline-wrappers {
+    let fn = node.func()
+    let fields = node.fields()
+    let inner = fields.remove("body")
+    let _ = fields.remove("label", default: none)
+    let (clean, next) = rec(inner, slots, idx)
+    (fn(..fields, clean), next)
+  } else if node.has("body") {
+    rec(node.body, slots, idx)
+  } else {
+    ([], idx)
   }
-  (math.attach(base, ..clean), cur)
-} else if node.func() == math.accent {
-  let fields = node.fields()
-  let (base, next) = sanitize-math(fields.remove("base"), slots, idx)
-  let acc = fields.remove("accent")
-  let _ = fields.remove("label", default: none)
-  (math.accent(base, acc, ..fields), next)
-} else if node.func() in math-body-funcs {
-  let fn = node.func()
-  let fields = node.fields()
-  let (inner, next) = sanitize-math(fields.remove("body"), slots, idx)
-  let _ = fields.remove("label", default: none)
-  (fn(..fields, inner), next)
-} else if node.func() in math-annot-funcs {
-  let fn = node.func()
-  let (body, i1) = sanitize-math(node.body, slots, idx)
-  let annot = node.at("annotation", default: none)
-  let (c-ann, i2) = if annot != none { sanitize-math(annot, slots, i1) } else { (none, i1) }
-  (fn(body, c-ann), i2)
-} else if node.func() in (math.vec, math.cases) {
-  let fn = node.func()
-  let fields = node.fields()
-  let (items, next) = map-seq(fields.remove("children"), sanitize-math, slots, idx)
-  let _ = fields.remove("label", default: none)
-  (fn(..fields, ..items), next)
-} else if node.func() == math.mat {
-  let fields = node.fields()
-  let rows = fields.remove("rows")
-  let _ = fields.remove("label", default: none)
-  let (clean-rows, cur) = ((), idx)
-  for row in rows {
-    let (items, next) = map-seq(row, sanitize-math, slots, cur)
-    clean-rows.push(items)
-    cur = next
-  }
-  (math.mat(..fields, ..clean-rows), cur)
-} else if node.func() == math.class {
-  let (inner, next) = sanitize-math(node.body, slots, idx)
-  (math.class(node.class, inner), next)
-} else if node.func() == math.op {
-  let fields = node.fields()
-  let (inner, next) = sanitize-math(fields.remove("text"), slots, idx)
-  let _ = fields.remove("label", default: none)
-  (math.op(..fields, inner), next)
-} else if node.func() in inline-wrappers {
-  let fn = node.func()
-  let fields = node.fields()
-  let inner = fields.remove("body")
-  let _ = fields.remove("label", default: none)
-  let (clean, next) = sanitize-math(inner, slots, idx)
-  (fn(..fields, clean), next)
-} else if node.has("body") {
-  sanitize-math(node.body, slots, idx)
-} else {
-  ([], idx)
 }

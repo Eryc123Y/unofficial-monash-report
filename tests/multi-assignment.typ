@@ -1,7 +1,7 @@
-// Multiple template invocations in one document keep contextual author and
-// student-id captures isolated per instance.
+// Multiple template invocations in one document suppress running headers on each
+// invocation's title page and keep contextual author and student-id captures isolated.
 #import "@preview/unofficial-monash-report:0.2.0": *
-#import "../src/page.typ": doc-instance
+#import "../src/page.typ": title-pages, assignment-instance
 #import "../src/sanitize.typ": read-ctx
 #assignment(
   title: [One], short-title: [Team #context [Lemon]],
@@ -16,7 +16,8 @@
   #pagebreak()
   Bcont
   #context {
-    assert.eq(doc-instance.get().first(), 2, message: "expected second template instance")
+    assert.eq(title-pages(), (1, 3), message: "expected title-page markers on pages 1 and 3")
+    assert.eq(assignment-instance(here()), 2, message: "expected second assignment instance")
     assert.eq(read-ctx(("author", 1)), ([Anna],), message: "first instance author lost")
     assert.eq(read-ctx(("author", 2)), ([Bella],), message: "second instance author collided")
     assert.eq(read-ctx(("student-id", 1)), ([11111111],), message: "first student-id lost")

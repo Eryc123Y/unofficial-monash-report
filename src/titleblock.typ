@@ -2,23 +2,24 @@
 #import "options.typ": present, date-text
 #import "labels.typ": labelled
 #import "cover.typ": logo-box
-#import "page.typ": doc-instance
+#import "page.typ": assignment-instance
 #import "ast.typ": has-context
 #import "sanitize.typ": capture-contexts
 #let titleblock(o) = {
   set text(top-edge: compact-top-edge, bottom-edge: zero)
   set par(justify: false, leading: title-leading)
   v(first-page-top - margin-top, weak: false)
+  metadata((monash-title-page: true))
   let items = ()
   if present(o.author) {
     let author = if has-context(o.author) {
-      context capture-contexts(("author", doc-instance.get().first()), o.author)
+      context capture-contexts(("author", assignment-instance(here())), o.author)
     } else { o.author }
     items.push(text(weight: "bold", fill: monash-black, author))
   }
   if present(o.student-id) {
     let sid = if has-context(o.student-id) {
-      context capture-contexts(("student-id", doc-instance.get().first()), o.student-id)
+      context capture-contexts(("student-id", assignment-instance(here())), o.student-id)
     } else { o.student-id }
     items.push(sid)
   }

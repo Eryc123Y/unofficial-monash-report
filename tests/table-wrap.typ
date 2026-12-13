@@ -80,11 +80,36 @@
   [#box(inset: 30pt)[#mark("inset-inner")#box(width: 270pt, height: 30pt, stroke: 0.5pt)[END]]],
   [#mark("inset-col2")#lorem(40)],
 )
-// Fixed-width grid inside an auto column is never capped below its track width.
+// Fixed-width grids (including auto text tracks and explicit cell coordinates) and
+// horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
   columns: (auto, 1fr), align: left,
   grid(columns: (300pt,), stroke: 0.5pt, [#mark("grid-start")BOX]), [#mark("grid-col2")#lorem(25)],
   [#("W" * 25)#mark("grid-w-end")], [#mark("grid-ok")ok],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  grid(columns: (200pt, auto), [A], [WWWWWWWWWW#mark("gtext-end")]),
+  [#mark("gtext-col2")#lorem(20)],
+  [#("W" * 30)], [ok],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  grid(
+    columns: 2, grid.cell(x: 0, y: 1)[#box(width: 150pt)[Y]],
+    [B], box(width: 150pt)[#align(right)[X#mark("gpos-end")]],
+  ),
+  [#mark("gpos-col2")#lorem(20)],
+  [#("W" * 30)], [ok],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  stack(
+    dir: ltr, box(width: 140pt)[X], 30pt,
+    box(width: 140pt)[#align(right)[X#mark("stack-end")]],
+  ),
+  [#mark("stack-col2")#lorem(20)],
+  [#("W" * 30)], [ok],
 )
 // Adjacent styled fragments forming one unbreakable run wrap cleanly without overlap.
 #table(
@@ -212,6 +237,9 @@
     message: "auto column capped below fixed 300pt grid",
   )
   assert(at("grid-w-end").x < at("grid-ok").x, message: "grid row 2 token overlapped col 2")
+  assert(at("gtext-end").x < at("gtext-col2").x, message: "grid (200pt, auto) overlapped col 2")
+  assert(at("gpos-end").x < at("gpos-col2").x, message: "placed grid.cell overlapped col 2")
+  assert(at("stack-end").x < at("stack-col2").x, message: "ltr stack with spacer overlapped col 2")
   assert(at("split-end").x < at("split-right").x, message: "joined styled run overlapped RIGHT")
   assert(at("split-end").y > at("split-top").y + 10pt, message: "joined styled run did not wrap")
   // First/intermediate wrapped lines stay left of col 2 (verify multi-line break occurred).

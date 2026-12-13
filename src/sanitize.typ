@@ -1,3 +1,4 @@
+#import "design.typ": zero, footnote-probe-width, footnote-probe-threshold
 #import "ast.typ": *
 #import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math
 #let trim-pieces(items) = {
@@ -6,7 +7,7 @@
   while b > a and items.at(b - 1) == [ ] { b -= 1 }
   items.slice(a, b).join()
 }
-// Reconstruct captured context slots (including nested contextual math equations).
+// Reconstruct captured context slots (preserving contextual equations and math structures).
 #let read-ctx(key) = {
   let slots = ()
   let (cd, skip) = (0, 0)
@@ -24,15 +25,30 @@
     } else if v.at("monash-ctx-skip", default: none) == key {
       skip += v.delta
     } else if v.at("monash-ctx-eq-s", default: none) == key {
-      if cd > 0 and skip == 0 {
-        eq-stack.push((cd: cd, fields: v.fields, inner: v.inner, slots: ()))
+      if cd > 0 and skip == 0 and (eq-stack.len() == 0 or cd > eq-stack.last().cd) {
+        eq-stack.push((kind: "eq", cd: cd, fields: v.fields, inner: v.inner, slots: ()))
       }
     } else if v.at("monash-ctx-eq-e", default: none) == key {
-      if eq-stack.len() > 0 and eq-stack.last().cd == cd {
+      if eq-stack.len() > 0 and eq-stack.last().kind == "eq" and eq-stack.last().cd == cd {
         let frame = eq-stack.pop()
         let resolved = frame.slots.map(trim-pieces)
         let body = sanitize-math(frame.inner, resolved, 0).first()
         let piece = math.equation(..frame.fields, body)
+        if eq-stack.len() > 0 {
+          if cd > eq-stack.last().cd and eq-stack.last().slots.len() > 0 {
+            eq-stack.at(-1).slots.at(-1).push(piece)
+          }
+        } else if slots.len() > 0 { slots.at(-1).push(piece) }
+      }
+    } else if v.at("monash-ctx-m-s", default: none) == key {
+      if cd > 0 and skip == 0 and (eq-stack.len() == 0 or cd > eq-stack.last().cd) {
+        eq-stack.push((kind: "math", cd: cd, node: v.node, slots: ()))
+      }
+    } else if v.at("monash-ctx-m-e", default: none) == key {
+      if eq-stack.len() > 0 and eq-stack.last().kind == "math" and eq-stack.last().cd == cd {
+        let frame = eq-stack.pop()
+        let resolved = frame.slots.map(trim-pieces)
+        let piece = sanitize-math(frame.node, resolved, 0).first()
         if eq-stack.len() > 0 {
           if cd > eq-stack.last().cd and eq-stack.last().slots.len() > 0 {
             eq-stack.at(-1).slots.at(-1).push(piece)
@@ -49,12 +65,32 @@
   }
   slots.map(trim-pieces)
 }
+// Render a live context node in running furniture without letting hidden footnotes
+// enter document `query(footnote)` or inflate `counter(footnote)`.
+#let safe-live-context(node) = context {
+  let w1 = measure({ show footnote: box(width: footnote-probe-width); node }).width
+  let w0 = measure({ show footnote: none; node }).width
+  if w1 - w0 > footnote-probe-threshold {
+    let sz = measure({ show footnote: none; node })
+    if sz.width > zero and sz.height > zero {
+      let (f, s, c, te, be) = (text.font, text.size, text.fill, text.top-edge, text.bottom-edge)
+      box(
+        width: sz.width, height: sz.height,
+        fill: tiling(size: (sz.width, sz.height), relative: "self", {
+          set text(font: f, size: s, fill: c, top-edge: te, bottom-edge: be)
+          show footnote: none
+          node
+        }),
+      )
+    }
+  } else { node }
+}
 #let sanitize-node(node, slots, idx, keep-ctx) = if type(node) != content or node == [] {
   (node, idx)
 } else if node.func() in stateful-funcs {
   ([], idx)
 } else if node.func() == context-func {
-  if keep-ctx { (node, idx) } else { take-slot(slots, idx) }
+  if keep-ctx { (safe-live-context(node), idx) } else { take-slot(slots, idx) }
 } else if node.func() == sequence-func {
   let step(n, s, i) = sanitize-node(n, s, i, keep-ctx)
   let (items, next) = map-seq(node.children, step, slots, idx)
@@ -100,7 +136,7 @@
     let _ = fields.remove("label", default: none)
     fields.block = false
     fields.numbering = none
-    let (clean, next) = sanitize-math(inner, slots, idx)
+    let (clean, next) = sanitize-math(inner, slots, idx, keep-ctx: keep-ctx)
     (math.equation(..fields, clean), next)
   }
 } else if node.func() == box {
@@ -163,6 +199,11 @@
 // Capture evaluated visible content (text, maths, quotes) of context blocks once at
 // their real site, skipping footnotes and internal ref contexts while keeping labels.
 #let capture-contexts(key, node) = {
+  let cap-math(m) = {
+    metadata((monash-ctx-m-s: key, node: m))
+    m
+    metadata((monash-ctx-m-e: key))
+  }
   show footnote: fn => {
     metadata((monash-ctx-skip: key, delta: 1))
     fn
@@ -178,6 +219,24 @@
     eq
     metadata((monash-ctx-eq-e: key))
   }
+  show math.frac: cap-math
+  show math.root: cap-math
+  show math.binom: cap-math
+  show math.attach: cap-math
+  show math.accent: cap-math
+  show math.vec: cap-math
+  show math.mat: cap-math
+  show math.cases: cap-math
+  show math.lr: cap-math
+  show math.underline: cap-math
+  show math.overline: cap-math
+  show math.cancel: cap-math
+  show math.underbrace: cap-math
+  show math.overbrace: cap-math
+  show math.underbracket: cap-math
+  show math.overbracket: cap-math
+  show math.op: cap-math
+  show math.class: cap-math
   show smartquote: q => {
     metadata((monash-ctx: key, piece: smartquote(double: q.at("double", default: true))))
     q

@@ -1,5 +1,5 @@
 #import "design.typ": *
-#import "page.typ": config, doc-instance, page-style
+#import "page.typ": config, page-style
 #import "headings.typ": heading-style
 #import "figures.typ": figure-style
 #import "code.typ": code-style
@@ -47,7 +47,6 @@
   show: figure-style.with(o)
   show: code-style.with(o)
   config.update(o)
-  doc-instance.step()
   body
   config.update(none)
 }
