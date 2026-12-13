@@ -36,44 +36,51 @@
 } else if type(v) == relative {
   v.length
 } else { v }
-#let axis-ratios(v) = if type(v) == dictionary {
-  let rest = side-ratio(v.at("rest", default: zero))
-  let rx = if "x" in v { side-ratio(v.x) } else { rest }
-  let ry = if "y" in v { side-ratio(v.y) } else { rest }
-  let l = if "left" in v { side-ratio(v.left) } else { rx }
-  let r = if "right" in v { side-ratio(v.right) } else { rx }
-  let t = if "top" in v { side-ratio(v.top) } else { ry }
-  let b = if "bottom" in v { side-ratio(v.bottom) } else { ry }
-  (l + r, t + b)
+#let zero-sides = (left: zero, right: zero, top: zero, bottom: zero)
+#let norm-side(v) = if v == none { zero } else { v }
+#let four-sides(v, base) = if v == none {
+  zero-sides
+} else if type(v) == dictionary {
+  let has-rest = "rest" in v
+  let has-x = "x" in v
+  let has-y = "y" in v
+  let pick(k, has-ax, ax) = if k in v {
+    norm-side(v.at(k))
+  } else if has-ax {
+    norm-side(ax)
+  } else if has-rest {
+    norm-side(v.rest)
+  } else { base.at(k) }
+  (
+    left: pick("left", has-x, v.at("x", default: zero)),
+    right: pick("right", has-x, v.at("x", default: zero)),
+    top: pick("top", has-y, v.at("y", default: zero)),
+    bottom: pick("bottom", has-y, v.at("y", default: zero)),
+  )
 } else {
-  let r = side-ratio(v)
-  (2 * r, 2 * r)
+  (left: v, right: v, top: v, bottom: v)
 }
-#let strip-singular(v, bad-x, bad-y) = if type(v) == dictionary {
-  let out = (:)
-  for (k, val) in v {
-    let strip = (
-      (bad-x and k in ("left", "right", "x"))
-      or (bad-y and k in ("top", "bottom", "y"))
-      or ((bad-x or bad-y) and k == "rest")
-    )
-    out.insert(k, if strip { strip-ratio-val(val) } else { val })
-  }
-  out
-} else if bad-x or bad-y {
-  strip-ratio-val(v)
-} else { v }
 #let singular-limit = 0.9999 * full
-#let safe-inset(fn) = it => if it.has("inset") {
-  let (rx, ry) = axis-ratios(it.inset)
+#let safe-inset(fn, get-ambient) = it => context {
+  let amb = four-sides(get-ambient(), zero-sides)
+  let eff = if it.has("inset") { four-sides(it.inset, amb) } else { amb }
+  let rx = side-ratio(eff.left) + side-ratio(eff.right)
+  let ry = side-ratio(eff.top) + side-ratio(eff.bottom)
   if rx >= singular-limit or ry >= singular-limit {
     let f = it.fields()
     let b = f.remove("body", default: none)
     let _ = f.remove("label", default: none)
-    f.inset = strip-singular(it.inset, rx >= singular-limit, ry >= singular-limit)
+    let bx = rx >= singular-limit
+    let by = ry >= singular-limit
+    f.inset = (
+      left: if bx { strip-ratio-val(eff.left) } else { eff.left },
+      right: if bx { strip-ratio-val(eff.right) } else { eff.right },
+      top: if by { strip-ratio-val(eff.top) } else { eff.top },
+      bottom: if by { strip-ratio-val(eff.bottom) } else { eff.bottom },
+    )
     if b != none { fn(..f, b) } else { fn(..f) }
   } else { it }
-} else { it }
+}
 #let safe-pad(it) = {
   let (l, r, t, b) = (it.left, it.right, it.top, it.bottom)
   let rx = side-ratio(l) + side-ratio(r)
@@ -82,6 +89,9 @@
     let f = it.fields()
     let body = f.remove("body")
     let _ = f.remove("label", default: none)
+    for k in ("left", "right", "top", "bottom", "x", "y", "rest") {
+      let _ = f.remove(k, default: none)
+    }
     let bx = rx >= singular-limit
     let by = ry >= singular-limit
     pad(
@@ -96,13 +106,13 @@
 }
 // Measure without triggering Typst's unbounded-ratio panic when horizontal or
 // vertical relative insets/pads sum to >= 100%, while keeping valid ratios intact.
-#let safe-measure(body) = measure({
-  show block: safe-inset(block)
-  show rect: safe-inset(rect)
-  show box: safe-inset(box)
-  show square: safe-inset(square)
-  show circle: safe-inset(circle)
-  show ellipse: safe-inset(ellipse)
+#let safe-measure(body, width: auto) = measure(width: width, {
+  show block: safe-inset(block, () => block.inset)
+  show rect: safe-inset(rect, () => rect.inset)
+  show box: safe-inset(box, () => box.inset)
+  show square: safe-inset(square, () => square.inset)
+  show circle: safe-inset(circle, () => circle.inset)
+  show ellipse: safe-inset(ellipse, () => ellipse.inset)
   show pad: safe-pad
   body
 })

@@ -64,13 +64,17 @@
   let pad = if widths.len() > 0 { widths.last() } else { zero }
   widths + (pad,) * calc.max(count - widths.len(), 0)
 }
-#let table-cells(children) = {
+// Preserve group boundaries around table.header and table.footer so partial last rows
+// advance to a new row before the following group starts.
+#let table-entries(children) = {
   let out = ()
   for child in children {
     if child.func() in (table.header, table.footer) {
-      out += table-cells(child.children)
+      out.push((sep: true))
+      out += table-entries(child.children)
+      out.push((sep: true))
     } else if child.func() not in (table.hline, table.vline) {
-      out.push(child)
+      out.push((sep: false, cell: child))
     }
   }
   out
@@ -95,8 +99,16 @@
   let min-w = (zero,) * ncols
   let fr-span-need = zero
   let occupied = ()
-  let (row, col) = (0, 0)
-  for cell in table-cells(it.children) {
+  let (row, col, max-row) = (0, 0, -1)
+  for entry in table-entries(it.children) {
+    if entry.sep {
+      if max-row >= 0 {
+        row = calc.max(row, max-row + 1)
+        col = 0
+      }
+      continue
+    }
+    let cell = entry.cell
     let is-cell = cell.func() == table.cell
     let has-x = is-cell and cell.has("x") and cell.x != auto
     let has-y = is-cell and cell.has("y") and cell.y != auto
@@ -119,6 +131,7 @@
     }
     let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
     let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
+    max-row = calc.max(max-row, y + rspan - 1)
     for dy in range(rspan) {
       for dx in range(cspan) {
         occupied.push((y + dy, x + dx))

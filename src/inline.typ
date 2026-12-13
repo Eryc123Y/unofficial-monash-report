@@ -1,5 +1,6 @@
 #import "design.typ": zero
 #import "ast.typ": sequence-func, space-func, styled-func, stateful-funcs, inline-wrappers
+#import "table-floor.typ": safe-measure
 // Flatten inline content into spaces, styled text pieces, and atomic inline items.
 #let inline-tokens(node, wrap: x => x) = if node == none or node == [] {
   ()
@@ -56,14 +57,14 @@
 // leaving any internal label in the rendered document.
 #let probe-text(s) = [#text(s)<monash-soft-broken>]
 #let wrapped-lines(s, budget) = {
-  let one = measure(probe-text("A")).height
-  let step = measure([#probe-text("A")\ #probe-text("A")]).height - one
-  let h = measure(width: budget, probe-text(s)).height
+  let one = safe-measure(probe-text("A")).height
+  let step = safe-measure([#probe-text("A")\ #probe-text("A")]).height - one
+  let h = safe-measure(probe-text(s), width: budget).height
   if step <= zero { 1 } else { 1 + calc.round((h - one) / step) }
 }
 // Break only indivisible runs wider than `budget`, keeping native CJK breaks intact.
 #let fix-segment(seg, budget) = {
-  let sw = measure(probe-text(seg)).width
+  let sw = safe-measure(probe-text(seg)).width
   if budget <= zero or sw <= budget { return seg }
   let lines = wrapped-lines(seg, budget)
   if lines <= 1 { return seg.clusters().join("\u{200b}") }
@@ -76,7 +77,7 @@
 // Insert soft break opportunities into one overflowing token, preserving hyphen/slash
 // breaks when they suffice and falling back to cluster breaks otherwise.
 #let break-long-str(s, budget) = {
-  let w = measure(probe-text(s)).width
+  let w = safe-measure(probe-text(s)).width
   if budget <= zero or w <= budget { return s }
   let segs = s.matches(regex("[^-/]+[-/]?|[-/]")).map(m => m.text)
   let out = segs.map(seg => fix-segment(seg, budget)).join(default: "")
@@ -106,8 +107,8 @@
 } else if node.func() == styled-func {
   let st = node.func()
   let probe = probe-text("W")
-  let ws = measure(st(probe, node.styles)).width
-  let wp = measure(probe).width
+  let ws = safe-measure(st(probe, node.styles)).width
+  let wp = safe-measure(probe).width
   let scale = if ws <= zero or wp <= zero { 0.0 } else { ws / wp }
   if scale <= 0 { () } else { flat-run-items(node.child, wrap: wrap, factor: factor * scale) }
 } else if node.func() in inline-wrappers {
@@ -136,7 +137,7 @@
       (count, width) = (0, zero)
     } else {
       count += 1
-      width += measure(entry.item).width * entry.factor
+      width += safe-measure(entry.item).width * entry.factor
     }
   }
   count >= 2 and width > budget
@@ -147,14 +148,14 @@
   let s = it.text
   if budget <= zero or s.contains("\u{200b}") { return it }
   let lead = join-break and s != "" and not s.starts-with(regex("[ \t\r\n]"))
-  if measure(probe-text(s)).width <= budget {
+  if safe-measure(probe-text(s)).width <= budget {
     return if lead { "\u{200b}" + s } else { it }
   }
   let out = ()
   let cursor = 0
   let changed = false
   for m in s.matches(regex("[^ \t\r\n]+")) {
-    if measure(probe-text(m.text)).width > budget {
+    if safe-measure(probe-text(m.text)).width > budget {
       let rep = break-long-str(m.text, budget)
       if rep != m.text {
         if m.start > cursor { out.push(s.slice(cursor, m.start)) }

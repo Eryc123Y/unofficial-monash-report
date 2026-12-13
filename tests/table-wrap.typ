@@ -194,6 +194,42 @@
   [#set box(inset: 50%)
     #box(box(width: 150pt)[X])], [#lorem(20)],
 )
+// Merged ambient + partial inset overrides and user show-text 50% wrappers never panic.
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set block(inset: (x: 50%))
+    #block(inset: (y: 10pt), box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set block(inset: (left: 50%))
+    #block(inset: (right: 50%), box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set rect(inset: 50%)
+    #rect(inset: (left: 10pt), box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set box(inset: 50%)
+    #box(inset: (left: 10pt), box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#show text: pad.with(x: 50%)
+    X], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#show text: it => box(inset: 50%, it)
+    X], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#show text: pad.with(x: 50%)
+    #text(style: "italic")[X]], [#lorem(20)],
+)
 // Non-singular 20% horizontal padding/inset around a 210pt box preserves its 350pt width.
 #table(
   columns: (auto, 1fr), align: left, inset: zero,
@@ -224,6 +260,30 @@
 #table(
   columns: (1fr, 1fr), inset: (x, y) => (1pt,).at(y),
   [#table(columns: 1, inset: 1pt, [a], [b])], [B],
+)
+// Partial table.header and partial body before table.footer start the next group on a new row.
+#table(
+  columns: (auto, 1fr), inset: zero, align: left,
+  table.header(table.cell(x: 0)[A]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("phdr-x")X], [#mark("phdr-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), inset: zero, align: left,
+  table.header([A]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("ahdr-x")X], [#mark("ahdr-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), inset: zero, align: left,
+  table.header([A], [B], [C]),
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("mhdr-x")X], [#mark("mhdr-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), inset: zero, align: left,
+  [A],
+  table.footer(
+    box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("pftr-x")X],
+    [#mark("pftr-y")Y#lorem(20)],
+  ),
 )
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
@@ -422,6 +482,12 @@
     assert(
       at(prefix + "-c2").x >= at(prefix + "-x").x + 280pt - 0.5pt,
       message: prefix + " 20% horizontal padding/inset was discarded in auto floor",
+    )
+  }
+  for prefix in ("phdr", "ahdr", "mhdr", "pftr") {
+    assert(
+      at(prefix + "-y").x >= at(prefix + "-x").x + 300pt - 0.5pt,
+      message: prefix + " partial header/footer boundary shifted col 0 box into col 1",
     )
   }
   assert(
