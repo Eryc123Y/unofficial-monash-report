@@ -130,7 +130,7 @@
     let (x, y) = if has-x and has-y {
       (cell.x, cell.y)
     } else if has-x {
-      let ey = row
+      let ey = 0
       while row-blocked(row-owner, ey, gid) or (ey, cell.x) in occupied { ey += 1 }
       (cell.x, ey)
     } else if has-y {

@@ -361,6 +361,15 @@
   [#box(width: 260pt, height: 24pt, stroke: 0.5pt)[#mark("hlh-x")X] Some words],
   [#mark("hlh-y")Y#lorem(20)],
 )
+// Explicit x-only cell after a mid-body header searches from row 0 without skipping row 0.
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt, 3pt).at(y),
+  [A], table.header([H]), table.cell(x: 1)[B], [C], [D],
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt, 3pt).at(y),
+  [A], table.header([H]), table.cell(x: 1, y: 0)[B], [C], [D],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
