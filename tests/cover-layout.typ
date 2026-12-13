@@ -27,6 +27,11 @@
       student-id: "11223344",
       contribution: [#mark("fn-top")#("W" * 13)#footnote[Cover note.]#mark("fn-end")],
     ),
+    (
+      name: [D],
+      student-id: "55667788",
+      contribution: [#mark("styled-top")WWWWWWW#strong[WWWWWW]#mark("styled-end")],
+    ),
   )
 } else {
   let count = if variant == "normal" { 3 } else if variant == "extreme" { 60 } else { 8 }
@@ -115,6 +120,14 @@ Body text.
     assert(
       at("fn-end").y > at("fn-top").y + 10pt,
       message: "W*13 with footnote did not wrap at 12pt",
+    )
+    assert(
+      at("styled-end").x <= page.width - page.margin.right + 0.5pt,
+      message: "adjacent styled cover contribution overflowed right margin",
+    )
+    assert(
+      at("styled-end").y > at("styled-top").y + 10pt,
+      message: "adjacent styled cover contribution did not wrap at 12pt",
     )
   } else if variant == "compact" {
     assert.eq(at("fields-start").page, 1, message: "8-author cover should compact onto page 1")

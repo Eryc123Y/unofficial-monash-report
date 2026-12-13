@@ -1,7 +1,7 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
-#import "inline.typ": soft-break-text
+#import "inline.typ": soft-break-text, has-joined-overflow
 #import "tables.typ": table-columns, horiz-inset, padded-gutters, resolve-mixed-columns
 #import "tables.typ": fixed-width, column-plan
 #let numberer(o, n) = context {
@@ -88,9 +88,10 @@
               horiz-inset(cell.inset, plan.default-x)
             } else { plan.table-x }
             let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
+            let join-break = has-joined-overflow(cell.body, budget)
             show text: it => if it.has("label") and it.label == <monash-soft-broken> {
               it
-            } else { context soft-break-text(it, budget) }
+            } else { context soft-break-text(it, budget, join-break: join-break) }
             cell
           }
           styled
@@ -141,7 +142,7 @@
       target.kind in ("theorem", "question") or target.numbering == figure-numbering
     )
   )
-  show ref: it => context {
+  show ref: it => [#context {
     let targets = query(it.target)
     let target = targets.at(0, default: none)
     if it.form == "normal" and targets.len() == 1 and ours(target) {
@@ -151,7 +152,7 @@
       let prefix = if supplement != none and supplement != [] { [#supplement~] } else { [] }
       link(target.location(), [#prefix#number-at(o, target)])
     } else { it }
-  }
+  }<monash-internal-ctx>]
   show outline.entry: it => if ours(it.element) and it.element.numbering != none {
     link(it.element.location(), it.indented(entry-prefix(o, it.element), it.inner()))
   } else { it }

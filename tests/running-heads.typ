@@ -5,7 +5,8 @@
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": number-gap
 #import "../src/page.typ": furniture, current-chapter
-#import "../src/sanitize.typ": read-ctx
+#import "../src/sanitize.typ": read-ctx, sanitize-head
+#import "../src/options.typ": plain
 #let mode = sys.inputs.at("mode", default: "assignment")
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #let hits = counter("head-hits")
@@ -48,6 +49,25 @@ See #link(<ctx-outer>)[ctx outer] and #link(<ctx-inner>)[ctx inner].
   #ref(<short-chap>, supplement: [Section#footnote[Eighth ref note.]])]
 Heading with radical footnote and ref supplement footnote.
 #pagebreak()
+= Binom $binom(n, k#footnote[Ninth binom note.])$
+Heading with binomial footnote.
+#pagebreak()
+= #text(fill: red)[See @short-chap and #context [TAG42]] <ctx-ref-head>
+Styled heading with ref and context.
+#pagebreak()
+= See #ref(<short-chap>, supplement: [Sec #context [REFCTX]]) <ref-ctx-head>
+Ref supplement with context.
+#pagebreak()
+= #text(fill: red)[#context [A #context [B]]] <nested-ctx-head>
+Nested context in styled heading.
+#pagebreak()
+= Value #context [$x^2 + y$ and "quote"] <ctx-math-head>
+Contextual maths and smartquotes.
+#pagebreak()
+#let lx = [X <xl>]
+= Sum $#lx + y$ <inner-lbl-head>
+Labeled math leaf.
+#pagebreak()
 #heading(level: 1)[
   A Very Long Chapter on _Heuristic_ Search with $O(V + E log V)$ and *Weighted* Bounds That
   Continues Past Seventy Characters
@@ -76,18 +96,38 @@ Heading with radical footnote and ref supplement footnote.
     assert(height <= math-ref + 0.5pt, message: "math head wrapped: " + repr((height, math-ref)))
   }
   // Footnote numbering, context blocks, ref supplements, and math steps never replay.
-  assert.eq(counter(footnote).final(), (8,), message: "footnote counter corrupted")
-  assert.eq(query(footnote).len(), 8, message: "duplicate footnote created")
+  assert.eq(counter(footnote).final(), (9,), message: "footnote counter corrupted")
+  assert.eq(query(footnote).len(), 9, message: "duplicate footnote created")
   assert.eq(hits.final().first(), 3, message: "counter replayed in running head or contents")
   assert.eq(query(<styled-tag>).len(), 1, message: "inner styled heading label duplicated")
   assert.eq(query(<outer-styled>).len(), 1, message: "outer styled heading label duplicated")
   assert.eq(query(<boxed-tag>).len(), 1, message: "boxed heading label duplicated")
   assert.eq(query(<ctx-outer>).len(), 1, message: "outer context heading label duplicated")
   assert.eq(query(<ctx-inner>).len(), 1, message: "inner context heading label duplicated")
+  assert.eq(query(<xl>).len(), 1, message: "inner math leaf label duplicated")
   assert.eq(
-    read-ctx(locate(<ctx-addendum>)), ("Year 2026",),
+    read-ctx(locate(<ctx-addendum>)), ([Year 2026],),
     message: "context heading display text was not captured",
   )
+  assert.eq(
+    read-ctx(locate(<ctx-ref-head>)), ([TAG42],),
+    message: "styled heading ref corrupted context capture",
+  )
+  assert.eq(
+    read-ctx(locate(<ref-ctx-head>)), ([REFCTX],),
+    message: "ref supplement context capture duplicated or missing",
+  )
+  let nested = read-ctx(locate(<nested-ctx-head>))
+  assert.eq(nested.len(), 1, message: "nested context created extra slots")
+  assert.eq(
+    plain(nested.first()), "A B",
+    message: "nested context capture duplicated inner text: " + repr(nested),
+  )
+  let cm = read-ctx(locate(<ctx-math-head>)).first()
+  assert(repr(cm).contains("equation("), message: "contextual math dropped: " + repr(cm))
+  assert(repr(cm).contains("smartquote("), message: "contextual smartquote dropped: " + repr(cm))
+  let il = sanitize-head(query(<inner-lbl-head>).first().body)
+  assert(repr(il).contains("[X]"), message: "labeled math leaf dropped: " + repr(il))
   if mode == "report" {
     assert.eq(current-chapter(locate(<before-chapters>)), none)
     assert.eq(current-chapter(locate(<after-unoutlined>)).body, [Notation])
@@ -108,10 +148,11 @@ Heading with radical footnote and ref supplement footnote.
   #show emph: it => { metadata((head-probe: "emph")); it }
   #show math.equation: it => { metadata((head-probe: "math")); it }
   #show math.root: it => { metadata((head-probe: "root")); it }
+  #show math.binom: it => { metadata((head-probe: "binom")); it }
   #context furniture(
     (heading-font: text.font),
     [#metadata((head-probe: "title-start"))A Long _Heuristic_ Heading with
-      $sqrt(x#footnote[Probe note.])$ and $O(n log n)$ and Many Trailing Words],
+      $sqrt(x#footnote[Probe note.])$ and $binom(n, k#footnote[B.])$ and $O(n log n)$ Trailing],
     [Short],
     left-prefix: [1#metadata((head-probe: "num-end"))#h(number-gap)],
   )
@@ -124,6 +165,7 @@ Heading with radical footnote and ref supplement footnote.
   assert("emph" in kinds, message: "emph was stripped from truncated running head")
   assert("math" in kinds, message: "maths was stripped from truncated running head")
   assert("root" in kinds, message: "math.root was stripped from sanitized running head")
+  assert("binom" in kinds, message: "math.binom was stripped from sanitized running head")
   let pos(kind) = probes.find(m => m.value.head-probe == kind).location().position()
   let gap = pos("title-start").x - pos("num-end").x
   assert(

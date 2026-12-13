@@ -59,11 +59,22 @@
   [#mark("large-top")#text(size: 20pt)[#("W" * 13)#mark("large-end")]],
   [#mark("large-right")RIGHT],
 )
-// Fixed-width unbreakable box in an auto column is not capped below its width.
+// Fixed-width unbreakable box (bare and inset-wrapped) in an auto column is not capped.
 #table(
   columns: (auto, 1fr), align: left,
   [#mark("box-start")#box(width: 300pt, height: 24pt, stroke: 0.5pt)[Box]],
   [#mark("box-col2")#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#box(inset: 30pt)[#mark("inset-inner")#box(width: 270pt, height: 30pt, stroke: 0.5pt)[END]]],
+  [#mark("inset-col2")#lorem(40)],
+)
+// Adjacent styled fragments forming one unbreakable run wrap cleanly without overlap.
+#table(
+  columns: (1fr, 1fr), align: left,
+  [#mark("split-top")#("W" * 15)#strong[#("W" * 15)#mark("split-end")]],
+  [#mark("split-right")RIGHT],
 )
 // Overlong first/middle hyphen and slash runs wrap cleanly without overlapping col 2.
 #table(
@@ -145,7 +156,7 @@
   let right-edge = page.width - page.margin.right
   for name in (
     "wrap-right", "wide-left", "wide-right", "short-gutter-right", "full-gutter-right",
-    "em-right", "ny-mix-end", "ny-narrow-end", "phrase-end", "large-end",
+    "em-right", "ny-mix-end", "ny-narrow-end", "phrase-end", "large-end", "split-end",
     "hyph-end", "hyph-right-end", "slash-tok-end",
     "mix1-start", "mix1-end", "mix10-end", "mixspan-start", "mixspan-end",
     "mix2-start", "mix2-end", "mix3-c1", "mix4-end", "m1-c1-start", "m1-c1-end",
@@ -174,6 +185,12 @@
     at("box-col2").x >= at("box-start").x + 300pt,
     message: "auto column capped below fixed 300pt box",
   )
+  assert(
+    at("inset-col2").x >= at("inset-inner").x + 300pt,
+    message: "auto column ignored outer box inset around inner 270pt box",
+  )
+  assert(at("split-end").x < at("split-right").x, message: "joined styled run overlapped RIGHT")
+  assert(at("split-end").y > at("split-top").y + 10pt, message: "joined styled run did not wrap")
   // First/intermediate wrapped lines stay left of col 2 (verify multi-line break occurred).
   assert(at("hyph-end").y > at("hyph-right-start").y + 20pt, message: "W*45-end did not wrap")
   assert(at("hyph-end").x < at("hyph-right-start").x, message: "W*45-end overlapped RIGHT")

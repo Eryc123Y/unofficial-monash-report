@@ -64,17 +64,18 @@
   }
 }
 #let furniture(
-  o, left-text, right-text, top-rule: false, left-prefix: none, left-hloc: none,
+  o, left-text, right-text, top-rule: false, left-prefix: none, left-hloc: none, right-hloc: none,
 ) = {
   set text(
     top-edge: compact-top-edge, bottom-edge: zero, font: o.heading-font,
     size: furniture-size, fill: monash-grey, hyphenate: false,
   )
+  show math.equation: set text(font: o.at("math-font", default: resolve-font(auto, math-fonts)))
   set par(justify: false, leading: zero)
   show linebreak: [ ]
   show footnote: none
   let left-clean = sanitize-head(left-text, hloc: left-hloc)
-  let right-clean = sanitize-head(right-text)
+  let right-clean = sanitize-head(right-text, hloc: right-hloc)
   let prefix-clean = if left-prefix != none { sanitize-head(left-prefix) } else { none }
   // Each side keeps to one line. A side shorter than half the width leaves the rest
   // to the other side; otherwise both get half.
@@ -123,14 +124,16 @@
 #let running-head(o) = context {
   if o.mode == "assignment" {
     if here().page() > 1 {
+      let author-clean = sanitize-head(o.author, hloc: "author")
+      let id-clean = sanitize-head(o.student-id, hloc: "student-id")
       let author = if present(o.author) and present(o.student-id) {
-        [#o.author (#o.student-id)]
+        [#author-clean (#id-clean)]
       } else if present(o.author) {
-        o.author
+        author-clean
       } else if present(o.student-id) {
-        o.student-id
+        id-clean
       }
-      furniture(o, o.short-title, author)
+      furniture(o, o.short-title, author, left-hloc: "short-title")
     }
   } else {
     let item = current-chapter(here())
@@ -139,10 +142,14 @@
     }
     let current = if item != none { item.body }
     let hloc = if item != none { item.location() }
-    furniture(o, current, o.short-title, left-prefix: prefix, left-hloc: hloc)
+    furniture(
+      o, current, o.short-title, left-prefix: prefix, left-hloc: hloc, right-hloc: "short-title",
+    )
   }
 }
-#let footer(o) = context furniture(o, o.short-title, counter(page).display(), top-rule: true)
+#let footer(o) = context furniture(
+  o, o.short-title, counter(page).display(), top-rule: true, left-hloc: "short-title",
+)
 #let page-style(o, body) = {
   set page(
     paper: o.paper, margin: (x: margin-x, top: margin-top, bottom: margin-bottom),

@@ -1,6 +1,7 @@
 #import "design.typ": *
 #import "page.typ": in-outline
-#import "sanitize.typ": has-context, capture-contexts
+#import "ast.typ": has-context
+#import "sanitize.typ": capture-contexts
 #let heading-style(o, body) = {
   set heading(numbering: "1.1")
   show heading: it => {
@@ -36,6 +37,7 @@
           fill: if major { o.accent } else { monash-black },
         )
         #set par(justify: false, leading: if major { chapter-leading } else { section-leading })
+        #show math.equation: set text(font: o.math-font)
         #if it.numbering != none {
           text(fill: o.accent, counter(heading).display(it.numbering))
           h(number-gap)

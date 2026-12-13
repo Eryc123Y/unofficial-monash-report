@@ -1,5 +1,5 @@
 #import "design.typ": zero
-#import "sanitize.typ": sequence-func, stateful-funcs, inline-wrappers
+#import "ast.typ": sequence-func, space-func, styled-func, stateful-funcs, inline-wrappers
 // Flatten inline content into spaces, styled text pieces, and atomic inline items.
 #let inline-tokens(node, wrap: x => x) = if node == none or node == [] {
   ()
@@ -13,7 +13,7 @@
   out
 } else if node.func() in stateful-funcs {
   ()
-} else if node.func() in ([ ].func(), linebreak, parbreak) {
+} else if node.func() in (space-func, linebreak, parbreak) {
   ((space: true),)
 } else if node.func() == text and node.has("text") {
   inline-tokens(node.text, wrap: wrap)
@@ -84,12 +84,69 @@
     s.clusters().join("\u{200b}")
   } else { out }
 }
+#let split-run-str(s, wrap, factor) = {
+  if s.trim() == "" { return ((sep: true),) }
+  let out = ()
+  if s.starts-with(regex("[ \t\r\n]")) { out.push((sep: true)) }
+  for (i, m) in s.matches(regex("[^ \t\r\n]+")).enumerate() {
+    if i > 0 { out.push((sep: true)) }
+    out.push((sep: false, item: wrap(m.text), factor: factor))
+  }
+  if s.ends-with(regex("[ \t\r\n]")) { out.push((sep: true)) }
+  out
+}
+#let flat-run-items(node, wrap: x => x, factor: 1.0) = if node == none or node == [] {
+  ()
+} else if type(node) == str {
+  split-run-str(node, wrap, factor)
+} else if node.func() in stateful-funcs or node.func() in (space-func, linebreak, parbreak, h, v) {
+  ((sep: true),)
+} else if node.func() == text and node.has("text") {
+  split-run-str(node.text, wrap, factor)
+} else if node.func() == styled-func {
+  let ws = measure({ show footnote: none; node }).width
+  let wp = measure({ show footnote: none; node.child }).width
+  let scale = if ws <= zero or wp <= zero { 0.0 } else { ws / wp }
+  if scale <= 0 { () } else { flat-run-items(node.child, wrap: wrap, factor: factor * scale) }
+} else if node.func() in inline-wrappers {
+  let fn = node.func()
+  let fields = node.fields()
+  let inner = fields.remove("body")
+  let _ = fields.remove("label", default: none)
+  flat-run-items(inner, wrap: x => wrap(fn(..fields, x)), factor: factor)
+} else if node.func() == link {
+  flat-run-items(node.body, wrap: wrap, factor: factor)
+} else if node.func() == raw and not node.at("block", default: false) {
+  let fields = node.fields()
+  let source = fields.remove("text")
+  let _ = fields.remove("label", default: none)
+  split-run-str(source, x => wrap(raw(..fields, x)), factor)
+} else if node.func() == sequence-func {
+  node.children.map(c => flat-run-items(c, wrap: wrap, factor: factor)).flatten()
+} else { ((sep: true),) }
+// True if adjacent styled or inline fragments form one unbreakable run wider than `budget`.
+#let has-joined-overflow(node, budget) = {
+  if budget <= zero or node == none or node == [] { return false }
+  let (count, width) = (0, zero)
+  for entry in flat-run-items(node) {
+    if entry.sep {
+      if count >= 2 and width > budget { return true }
+      (count, width) = (0, zero)
+    } else {
+      count += 1
+      width += measure(entry.item).width * entry.factor
+    }
+  }
+  count >= 2 and width > budget
+}
 // Measure each text node in its actual styled font and slice only overflowing tokens,
 // leaving surrounding multi-word text contiguous so user show rules keep matching.
-#let soft-break-text(it, budget) = {
+#let soft-break-text(it, budget, join-break: false) = {
   let s = it.text
-  if budget <= zero or s.contains("\u{200b}") or measure(probe-text(s)).width <= budget {
-    return it
+  if budget <= zero or s.contains("\u{200b}") { return it }
+  let lead = join-break and s != "" and not s.starts-with(regex("[ \t\r\n]"))
+  if measure(probe-text(s)).width <= budget {
+    return if lead { "\u{200b}" + s } else { it }
   }
   let out = ()
   let cursor = 0
@@ -105,8 +162,11 @@
       }
     }
   }
-  if not changed { it } else {
+  if not changed {
+    if lead { "\u{200b}" + s } else { it }
+  } else {
     if cursor < s.len() { out.push(s.slice(cursor)) }
-    out.join()
+    let res = out.join()
+    if lead { "\u{200b}" + res } else { res }
   }
 }

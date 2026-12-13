@@ -2,13 +2,26 @@
 #import "options.typ": present, date-text
 #import "labels.typ": labelled
 #import "cover.typ": logo-box
+#import "ast.typ": has-context
+#import "sanitize.typ": capture-contexts
 #let titleblock(o) = {
   set text(top-edge: compact-top-edge, bottom-edge: zero)
   set par(justify: false, leading: title-leading)
+  if has-context(o.short-title) {
+    place(hide(capture-contexts("short-title", o.short-title)))
+  }
   v(first-page-top - margin-top, weak: false)
   let items = ()
-  if present(o.author) { items.push(text(weight: "bold", fill: monash-black, o.author)) }
-  if present(o.student-id) { items.push(o.student-id) }
+  if present(o.author) {
+    let author = if has-context(o.author) { capture-contexts("author", o.author) } else { o.author }
+    items.push(text(weight: "bold", fill: monash-black, author))
+  }
+  if present(o.student-id) {
+    let sid = if has-context(o.student-id) {
+      capture-contexts("student-id", o.student-id)
+    } else { o.student-id }
+    items.push(sid)
+  }
   if present(o.tutor) { items.push(labelled(o.labels.tutor, o.tutor)) }
   if present(o.date) { items.push(date-text(o.date)) }
   items += o.info.filter(present)
