@@ -88,7 +88,8 @@ for variant in normal long-token small-font extreme; do
   compile tests/cover-layout.typ "build/cover-layout-$variant.pdf" --input "variant=$variant"
 done
 compile tests/fonts.typ build/fonts-custom.pdf --input variant=custom
-for variant in math-short fn-short boxed-fn math-fn bold-fn; do
+for variant in math-short fn-short boxed-fn height-fn fixed-fn math-fn \
+  pow-fn frac-fn sup-fn sub-fn bold-fn; do
   compile tests/context-meta.typ "build/context-meta-$variant.pdf" \
     --input mode=report --input "variant=$variant"
 done

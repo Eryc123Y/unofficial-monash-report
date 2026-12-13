@@ -223,6 +223,8 @@
 // Between a closing display equation (and its number) and the end-of-proof square.
 #let qed-gap = 6pt
 // Probe dimensions and tiling pad for isolating footnotes hidden in opaque contexts.
-#let footnote-probe-height = 10000pt
+#let footnote-probe-height = 20000pt
 #let footnote-probe-threshold = 5000pt
 #let tiling-pad = 4pt
+#let probe-unit = 1pt
+#let probe-em = 1em

@@ -1,5 +1,7 @@
+#import "design.typ": zero
 #import "ast.typ": *
 #import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math, safe-live-context
+#let tile-style-wrappers = (emph, strong, smallcaps)
 #let trim-pieces(items) = {
   let (a, b) = (0, items.len())
   while a < b and items.at(a) == [ ] { a += 1 }
@@ -101,7 +103,13 @@
     let fields = node.fields()
     let inner = fields.remove("body")
     let _ = fields.remove("label", default: none)
-    let inner-wrap = x => wrap(fn(..fields, x))
+    let inner-wrap = if fn in tile-style-wrappers {
+      x => wrap(fn(..fields, x))
+    } else if fn in (sub, super) {
+      let sfields = fields
+      sfields.baseline = zero
+      x => wrap(fn(..sfields, x))
+    } else { wrap }
     let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx, wrap: inner-wrap)
     (fn(..fields, clean), next)
   } else if node.func() == link {

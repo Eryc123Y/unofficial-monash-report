@@ -37,8 +37,37 @@
     }
   }
 }
-#let measure-container(node) = {
-  measure({ show text: widest-word; show footnote: none; node }).width
+#let measure-container(node, drop-text: false) = {
+  measure({
+    show [ ].func(): linebreak()
+    show text: if drop-text { none } else { widest-word }
+    show footnote: none
+    node
+  }).width
+}
+#let fixed-shapes = (box, block, rect, square, circle, ellipse)
+#let is-text-dependent(node) = if type(node) != content or node == [] {
+  false
+} else if node.func() in safe-leaves or node.func() in stateful-funcs or (
+  node.func() in text-leaves
+) {
+  false
+} else if node.func() == sequence-func {
+  node.children.any(is-text-dependent)
+} else if node.func() == styled-func {
+  is-text-dependent(node.child)
+} else if node.func() in fixed-shapes {
+  if node.has("width") and abs-length(node.width) != none {
+    false
+  } else if node.has("body") {
+    node.func() in (box, square, circle, ellipse) or is-text-dependent(node.body)
+  } else { false }
+} else if node.func() in (pad, link, align, move) or node.func() in inline-wrappers {
+  is-text-dependent(node.body)
+} else if node.func() in (image, line, polygon, curve) {
+  false
+} else {
+  true
 }
 // True if `node` contains a non-zero structural container (ignoring 0pt label probes).
 #let has-container(node) = if type(node) != content or node == [] {
@@ -75,7 +104,9 @@
 } else if node.func() == sequence-func {
   node.children.map(min-fixed-width).fold(zero, calc.max)
 } else if node.func() == styled-func {
-  if has-container(node.child) { measure-container(node) } else { zero }
+  if has-container(node.child) {
+    measure-container(node, drop-text: not is-text-dependent(node.child))
+  } else { zero }
 } else if node.func() == pad {
   let left = if node.has("left") { rel-inset(node.left) } else { zero }
   let right = if node.has("right") { rel-inset(node.right) } else { zero }

@@ -86,6 +86,22 @@
   [#text(size: 20pt)[#box(width: 15em, height: 30pt, stroke: 0.5pt)[#mark("em-box-start")END]]],
   [#mark("em-box-col2")#lorem(30)],
 )
+// Styled wrapper mixing a 1em square with bold words or long tokens never squeezes col 2.
+#table(
+  columns: (auto, auto, 1fr), align: left,
+  [#text(size: 12pt)[
+    #square(size: 1em) *One* *Two* *Three* *Four* *Five* *Six*
+    *Seven* *Eight* *Nine* *Ten* *Eleven* *Twelve*
+  ]],
+  [#mark("mixst-box")#box(width: 200pt, height: 30pt, stroke: 0.5pt)[BOX]],
+  [#mark("mixst-ok")OK],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left,
+  [#text(size: 12pt)[#square(size: 1em) #("W" * 50)]],
+  [#mark("mixtok-box")#box(width: 200pt, height: 30pt, stroke: 0.5pt)[BOX]],
+  [#mark("mixtok-ok")OK],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -241,6 +257,14 @@
   assert(
     at("em-box-col2").x >= at("em-box-start").x + 300pt,
     message: "styled 20pt 15em box resolved at outer font size",
+  )
+  assert(
+    at("mixst-ok").x >= at("mixst-box").x + 200pt,
+    message: "styled square + bold words squeezed col 2 fixed box",
+  )
+  assert(
+    at("mixtok-ok").x >= at("mixtok-box").x + 200pt,
+    message: "styled square + long token squeezed col 2 fixed box",
   )
   assert(
     at("grid-col2").x >= at("grid-start").x + 300pt,

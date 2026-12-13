@@ -11,16 +11,31 @@
   [Lab #context [Year#footnote[HiddenNote]]]
 } else if variant == "boxed-fn" {
   [Lab #context [#box(width: 70pt)[Study#footnote[HiddenNote]]]]
+} else if variant == "height-fn" {
+  [Lab #context [#box(height: 12pt)[Study#footnote[HiddenNote]]]]
+} else if variant == "fixed-fn" {
+  [Lab #context [#box(width: 70pt, height: 16pt)[Study#footnote[HiddenNote]]]]
 } else if variant == "math-fn" {
   [Series $x + #context [1#footnote[Hidden]]$]
+} else if variant == "pow-fn" {
+  [Series $x^(#context [2#footnote[HiddenNote]])$]
+} else if variant == "frac-fn" {
+  [Series $x + frac(#context [2#footnote[HiddenNote]], 3)$]
+} else if variant == "sup-fn" {
+  [Lab X#super[#context [2#footnote[HiddenNote]]]]
+} else if variant == "sub-fn" {
+  [Lab X#sub[#context [2#footnote[HiddenNote]]]]
 } else if variant == "bold-fn" {
   [Lab *#context [Typography#footnote[HiddenNote]]*]
 } else if mode == "report" {
-  [Week #context counter(page).display()#footnote[HiddenNote]]
+  [Lab #context [Page #counter(page).display()#footnote[HiddenNote]]]
 } else {
   [Week #context counter(page).display()]
 }
-#let has-body-notes = variant in ("fn-short", "boxed-fn", "math-fn", "bold-fn")
+#let has-body-notes = variant in (
+  "fn-short", "boxed-fn", "height-fn", "fixed-fn", "math-fn",
+  "pow-fn", "frac-fn", "sup-fn", "sub-fn", "bold-fn",
+)
 #show: if mode == "report" {
   report.with(title: [Context Metadata], short-title: short-val, outline: true)
 } else {
