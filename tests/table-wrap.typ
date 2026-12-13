@@ -339,6 +339,28 @@
   [A], table.header(table.cell(rowspan: 2)[H]),
   box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("hrows-x")X], [#mark("hrows-y")Y#lorem(20)],
 )
+// Contiguous [min..max] header reservation and empty/hline-only headers reserve full rows.
+#table(
+  columns: (auto, 1fr), align: left,
+  inset: (x, y) => if x == 0 and y == 3 { (x: 35pt) } else { zero },
+  table.header(table.cell(y: 0)[H], table.cell(y: 2)[J]),
+  [#box(width: 260pt, height: 24pt, stroke: 0.5pt)[#mark("fgap-x")X] Some words],
+  [#mark("fgap-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  inset: (x, y) => if x == 0 and y == 1 { (x: 35pt) } else { zero },
+  table.header(),
+  [#box(width: 260pt, height: 24pt, stroke: 0.5pt)[#mark("emp-x")X] Some words],
+  [#mark("emp-y")Y#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  inset: (x, y) => if x == 0 and y == 1 { (x: 35pt) } else { zero },
+  table.header(table.hline()),
+  [#box(width: 260pt, height: 24pt, stroke: 0.5pt)[#mark("hlh-x")X] Some words],
+  [#mark("hlh-y")Y#lorem(20)],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -543,6 +565,13 @@
       at(prefix + "-y").x >= at(prefix + "-x").x + 300pt - 0.5pt
         and calc.abs((at(prefix + "-y").y - at(prefix + "-x").y).pt()) < 1,
       message: prefix + " partial/mid-body header/footer shifted col 0 box into col 1",
+    )
+  }
+  for prefix in ("fgap", "emp", "hlh") {
+    assert(
+      at(prefix + "-y").x >= at(prefix + "-x").x + 295pt - 0.5pt
+        and calc.abs((at(prefix + "-y").y - at(prefix + "-x").y).pt()) < 1,
+      message: prefix + " gap/empty/hline header shifted body inset row",
     )
   }
   assert(

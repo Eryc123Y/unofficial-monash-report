@@ -65,14 +65,18 @@
   widths + (pad,) * calc.max(count - widths.len(), 0)
 }
 // Tag each cell with its group id (0 for body; distinct positive ids for each
-// table.header / table.footer) so groups own exclusive rows without jumping cursors.
+// table.header / table.footer) so groups own contiguous exclusive rows cleanly.
 #let table-entries(children, gid: 0, next-gid: 1) = {
   let out = ()
   let ng = next-gid
   for child in children {
     if child.func() in (table.header, table.footer) {
       let (sub, ng2) = table-entries(child.children, gid: ng, next-gid: ng + 1)
-      out += sub
+      if sub.len() == 0 {
+        out.push((gid: ng, cell: none))
+      } else {
+        out += sub
+      }
       ng = ng2
     } else if child.func() not in (table.hline, table.vline) {
       out.push((gid: gid, cell: child))
@@ -101,6 +105,7 @@
   let fr-span-need = zero
   let occupied = ()
   let row-owner = (:)
+  let group-bounds = (:)
   let (row, col) = (0, 0)
   let row-blocked(owners, ry, gid) = {
     let owner = owners.at(str(ry), default: none)
@@ -109,6 +114,16 @@
   for entry in table-entries(it.children).first() {
     let gid = entry.gid
     let cell = entry.cell
+    if cell == none {
+      let ey = row
+      while row-blocked(row-owner, ey, gid) or occupied.any(p => p.first() == ey) {
+        ey += 1
+      }
+      row-owner.insert(str(ey), gid)
+      row = ey + 1
+      col = 0
+      continue
+    }
     let is-cell = cell.func() == table.cell
     let has-x = is-cell and cell.has("x") and cell.x != auto
     let has-y = is-cell and cell.has("y") and cell.y != auto
@@ -136,8 +151,17 @@
     }
     let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
     let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
+    if gid > 0 {
+      let gkey = str(gid)
+      let prev = group-bounds.at(gkey, default: (y, y + rspan - 1))
+      let lo = calc.min(prev.first(), y)
+      let hi = calc.max(prev.last(), y + rspan - 1)
+      group-bounds.insert(gkey, (lo, hi))
+      for ry in range(lo, hi + 1) { row-owner.insert(str(ry), gid) }
+    } else {
+      for dy in range(rspan) { row-owner.insert(str(y + dy), gid) }
+    }
     for dy in range(rspan) {
-      row-owner.insert(str(y + dy), gid)
       for dx in range(cspan) {
         occupied.push((y + dy, x + dx))
       }
