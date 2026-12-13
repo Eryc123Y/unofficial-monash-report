@@ -159,13 +159,12 @@
       group-bounds.insert(gkey, (lo, hi))
       for ry in range(lo, hi + 1) { row-owner.insert(str(ry), gid) }
     } else {
-      for dy in range(rspan) { row-owner.insert(str(y + dy), gid) }
-    }
-    for dy in range(rspan) {
-      for dx in range(cspan) {
-        occupied.push((y + dy, x + dx))
+      for dy in range(rspan) {
+        let rk = str(y + dy)
+        if rk not in row-owner { row-owner.insert(rk, gid) }
       }
     }
+    for dy in range(rspan) { for dx in range(cspan) { occupied.push((y + dy, x + dx)) } }
     let body = if is-cell { cell.body } else { cell }
     let cell-inset = if is-cell and cell.has("inset") { cell.inset } else { auto }
     let cell-x = cell-horiz-inset(table-inset, cell-inset, x, y, default-x, available)

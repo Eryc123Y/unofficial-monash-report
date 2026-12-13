@@ -370,6 +370,19 @@
   columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt, 3pt).at(y),
   [A], table.header([H]), table.cell(x: 1, y: 0)[B], [C], [D],
 )
+// Body rowspan backfilling row 0 never overwrites an existing header row owner on row 1.
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  [A], table.header([H]), table.cell(x: 1, rowspan: 2)[R],
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("rspan-x")X], [#mark("rspan-y")Y],
+  [#lorem(20)],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  [A], table.header([H]), table.cell(x: 1)[R],
+  box(width: 300pt, height: 24pt, stroke: 0.5pt)[#mark("rctrl-x")X], [#mark("rctrl-y")Y],
+  [#lorem(20)],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -569,7 +582,9 @@
       message: prefix + " 20% horizontal padding/inset was discarded in auto floor",
     )
   }
-  for prefix in ("phdr", "ahdr", "mhdr", "pftr", "hauto", "hx", "hmult", "hrows") {
+  for prefix in (
+    "phdr", "ahdr", "mhdr", "pftr", "hauto", "hx", "hmult", "hrows", "rspan", "rctrl",
+  ) {
     assert(
       at(prefix + "-y").x >= at(prefix + "-x").x + 300pt - 0.5pt
         and calc.abs((at(prefix + "-y").y - at(prefix + "-x").y).pt()) < 1,
