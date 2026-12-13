@@ -1,11 +1,13 @@
 // Running heads and footers stay on one line, preserve formatting, maths and
-// chapter-number spacing when truncated, strip footnotes/labels safely, handle
-// raw content without crashing, and keep headings after `outline(title: none)`.
+// chapter-number spacing when truncated, strip footnotes, labels and counter
+// steps through arbitrary wrappers (styled, highlight, etc.), handle raw content
+// without crashing, and keep headings after `outline(title: none)`.
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": number-gap
 #import "../src/page.typ": furniture, current-chapter
 #let mode = sys.inputs.at("mode", default: "assignment")
 #let mark(name) = [#box(width: 0pt)#label(name)]
+#let hits = counter("head-hits")
 #let long-title = [
   An Empirical Study of _Heuristic_ Search Algorithms \ for Large-Scale Multi-Robot Warehouse
   Routing with $O(V + E log V)$ Bounds
@@ -29,8 +31,9 @@ Text before the first chapter.#footnote[First note before chapters.]
 = Short Chapter#footnote[Second note inside a chapter heading.] <short-chap>
 #mark("short-body")Short chapter body text.#footnote[Third note in body.]
 #pagebreak()
-#heading(level: 1)[*Strong* <labeled-strong> and #raw("W" * 60) with trailing words]
-Labeled strong and raw heading body text.
+#heading(level: 1)[#text(fill: red)[*Styled* <styled-tag>] and #highlight[Note#footnote[Fourth
+  note inside highlight.]] plus #hits.step() with #raw("W" * 60) trailing words]
+See #link(<styled-tag>)[the original styled label].
 #pagebreak()
 #heading(level: 1)[
   A Very Long Chapter on _Heuristic_ Search with $O(V + E log V)$ and *Weighted* Bounds That
@@ -59,11 +62,11 @@ Labeled strong and raw heading body text.
     ).height
     assert(height <= math-ref + 0.5pt, message: "math head wrapped: " + repr((height, math-ref)))
   }
-  // Footnote numbering must remain strictly 1, 2, 3 (never corrupted by running heads).
-  assert.eq(counter(footnote).final(), (3,), message: "footnote counter corrupted by running head")
-  assert.eq(query(footnote).len(), 3, message: "duplicate footnote created in running head")
-  // Label inside heading body stays unique (stripped from running head).
-  assert.eq(query(<labeled-strong>).len(), 1, message: "heading label duplicated in running head")
+  // Footnote numbering and custom counter steps must never replay in running heads or contents.
+  assert.eq(counter(footnote).final(), (4,), message: "footnote counter corrupted")
+  assert.eq(query(footnote).len(), 4, message: "duplicate footnote created")
+  assert.eq(hits.final().first(), 1, message: "custom counter replayed in running head or contents")
+  assert.eq(query(<styled-tag>).len(), 1, message: "styled heading label duplicated")
   if mode == "report" {
     assert.eq(current-chapter(locate(<before-chapters>)), none)
     assert.eq(current-chapter(locate(<after-unoutlined>)).body, [Notation])

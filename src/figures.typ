@@ -1,7 +1,9 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
-#import "inline.typ": break-long-token
+#import "inline.typ": break-long-token, has-long-token, sanitize-head
+#import "tables.typ": table-columns, horiz-inset, padded-gutters, resolve-mixed-columns
+#import "tables.typ": fixed-width, column-plan
 #let numberer(o, n) = context {
   if o.mode == "report" { chapter-prefixed(n, here()) } else { str(n) }
 }
@@ -26,81 +28,6 @@
   let number = number-at(o, target)
   if supplement in (none, [], "") { [#number] } else { [#supplement #number] }
 }
-#let table-columns(it) = if type(it.columns) == int {
-  (auto,) * calc.max(it.columns, 1)
-} else if type(it.columns) == array {
-  if it.columns.len() == 0 { (auto,) } else { it.columns }
-} else { (it.columns,) }
-#let fixed-track(track, available) = if type(track) == length {
-  track
-} else if type(track) == ratio {
-  track * available
-} else if type(track) == relative {
-  track.ratio * available + track.length
-} else { none }
-#let horiz-inset(inset, default-x) = if type(inset) == length {
-  2 * inset
-} else if type(inset) == dictionary {
-  let fallback = inset.at("x", default: inset.at("rest", default: default-x))
-  let left = inset.at("left", default: fallback)
-  let right = inset.at("right", default: fallback)
-  (if type(left) == length { left } else { default-x }) + (
-    if type(right) == length { right } else { default-x }
-  )
-} else { 2 * default-x }
-#let padded-gutters(it, ncols, available) = {
-  let count = calc.max(ncols - 1, 0)
-  let gutter = it.at("column-gutter", default: ())
-  let raw = if type(gutter) == array { gutter } else { (gutter,) * count }
-  let resolve(g) = {
-    let value = fixed-track(g, available)
-    if value == none { zero } else { value }
-  }
-  let widths = raw.slice(0, calc.min(raw.len(), count)).map(resolve)
-  widths + (zero,) * calc.max(count - widths.len(), 0)
-}
-// Width needed by explicit fixed column tracks and gutters alone.
-#let fixed-width(it, available) = {
-  let columns = table-columns(it)
-  let gutters = padded-gutters(it, columns.len(), available)
-  let fixed = columns.map(track => {
-    let value = fixed-track(track, available)
-    if value == none { zero } else { value }
-  })
-  (fixed + gutters).sum(default: zero)
-}
-// Per-column track budgets used to insert soft breaks only into overflowing cell tokens.
-#let column-plan(it, available) = {
-  let columns = table-columns(it)
-  let ncols = columns.len()
-  let gutters = padded-gutters(it, ncols, available)
-  let gutter-sum = gutters.sum(default: zero)
-  let (fixed-sum, auto-count, fr-total) = (zero, 0, 0.0)
-  for track in columns {
-    let fixed = fixed-track(track, available)
-    if fixed != none {
-      fixed-sum += fixed
-    } else if type(track) == fraction {
-      fr-total += track / 1fr
-    } else {
-      auto-count += 1
-    }
-  }
-  let rem = calc.max(zero, available - fixed-sum - gutter-sum)
-  let widths = columns.map(track => {
-    let fixed = fixed-track(track, available)
-    if fixed != none {
-      fixed
-    } else if type(track) == fraction and fr-total > 0 {
-      rem * (track / 1fr) / (fr-total + auto-count)
-    } else {
-      rem / calc.max(1, auto-count + if fr-total > 0 { 1 } else { 0 })
-    }
-  })
-  let default-x = table-body-inset.x
-  let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else { 2 * default-x }
-  (ncols: ncols, widths: widths, gutters: gutters, table-x: table-x, default-x: default-x)
-}
 #let figure-style(o, body) = {
   let figure-numbering = n => numberer(o, n)
   let equation-numbering = n => [(#numberer(o, n))]
@@ -124,22 +51,31 @@
       let children = fields.remove("children")
       // The label stays on the original element, so it remains queryable and linkable.
       let _ = fields.remove("label", default: none)
-      let styled = [#table(
-        ..fields,
+      let make-table(overrides) = [#table(
+        ..fields, ..overrides,
         table.hline(stroke: table-rule + monash-black),
         ..children,
         table.hline(stroke: table-rule + monash-black),
       )<monash-three-line-table>]
-      // Auto and fractional columns wrap unbreakable tokens inside each cell so
-      // multi-page tables paginate natively at full size. Only explicit fixed widths
-      // wider than the text column scale the whole table.
+      // Auto and fractional columns wrap unbreakable tokens inside overflowing cells
+      // so multi-page tables paginate natively and user text show rules stay intact.
+      // Only explicit fixed widths wider than the text column scale the whole table.
       layout(size => {
         let fitted = if size.width > zero and fixed-width(it, size.width) > size.width {
+          let styled = make-table((:))
           let ratio = size.width / measure(styled).width * full
           scale(x: ratio, y: ratio, reflow: true, styled)
         } else if size.width > zero {
-          let plan = column-plan(it, size.width)
-          show table.cell: cell => {
+          let cols = table-columns(it)
+          let gutters = padded-gutters(it, cols.len(), size.width)
+          let default-x = table-body-inset.x
+          let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else {
+            2 * default-x
+          }
+          let resolved = resolve-mixed-columns(it, cols, gutters, table-x, default-x, size.width)
+          let plan = column-plan(resolved, gutters, table-x, default-x, size.width)
+          let styled = make-table(if resolved != cols { (columns: resolved) } else { (:) })
+          show table.cell: cell => context {
             let start = calc.min(cell.x, plan.ncols - 1)
             let end = calc.min(start + cell.colspan, plan.ncols)
             let span-w = plan.widths.slice(start, end).sum(default: size.width)
@@ -150,11 +86,16 @@
               horiz-inset(cell.inset, plan.default-x)
             } else { plan.table-x }
             let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
-            show regex("[^ \t\r\n]+"): tok => context break-long-token(tok, budget)
-            cell
+            let safe-body = sanitize-head(cell.body)
+            if measure(safe-body).width <= budget or not has-long-token(safe-body, budget) {
+              cell
+            } else {
+              show regex("[^ \t\r\n]+"): tok => context break-long-token(tok, budget)
+              cell
+            }
           }
           styled
-        } else { styled }
+        } else { make-table((:)) }
         align(center, fitted)
       })
     }

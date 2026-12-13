@@ -1,51 +1,87 @@
 #import "design.typ": zero, monash-black
 #let sequence-func = [].func()
+#let symbol-func = [~].func()
 #let styled-func = text(fill: monash-black)[].func()
-#let inline-wrappers = (emph, strong, underline, strike, overline, smallcaps, sub, super)
-#let has-footnote(node) = if type(node) != content or node == [] {
+#let inline-wrappers = (
+  emph, strong, underline, strike, overline, smallcaps, sub, super, highlight,
+)
+#let safe-leaves = ([ ].func(), linebreak, parbreak, h, smartquote)
+// True when `node` or any descendant carries a label, footnote, counter/state update,
+// or other non-allowlisted element that must not be replayed in running heads.
+#let has-unsafe(node, keep-box-labels: false) = if type(node) != content or node == [] {
   false
-} else if node.func() == footnote {
-  true
 } else if node.func() == sequence-func {
-  node.children.any(has-footnote)
+  node.children.any(child => has-unsafe(child, keep-box-labels: keep-box-labels))
 } else if node.func() == styled-func {
-  has-footnote(node.child)
-} else if node.func() in inline-wrappers or node.func() == link {
-  has-footnote(node.body)
-} else {
+  has-unsafe(node.child, keep-box-labels: keep-box-labels)
+} else if node.has("label") and not (keep-box-labels and node.func() == box) {
+  true
+} else if node.func() in safe-leaves or node.func() in (text, symbol-func, raw, math.equation) {
   false
+} else if node.func() in inline-wrappers or node.func() == link {
+  has-unsafe(node.body, keep-box-labels: keep-box-labels)
+} else if node.func() == box {
+  has-unsafe(node.at("body", default: none), keep-box-labels: keep-box-labels)
+} else if node.func() == metadata {
+  false
+} else {
+  true
 }
-// Remove footnotes and labels before measuring or rendering running-head content.
-#let sanitize-head(node) = if type(node) != content or node == [] {
+// Strip footnotes, labels, counter/state updates, and unknown stateful nodes before
+// measuring or rendering content inside running heads or contents entries.
+#let sanitize-head(node, keep-box-labels: false) = if type(node) != content or node == [] {
   node
 } else if node.func() == footnote {
   []
 } else if node.func() == sequence-func {
-  node.children.map(sanitize-head).join()
+  node.children.map(child => sanitize-head(child, keep-box-labels: keep-box-labels)).join()
 } else if node.func() == styled-func {
-  if has-footnote(node.child) { sanitize-head(node.child) } else { node }
+  if has-unsafe(node.child, keep-box-labels: keep-box-labels) {
+    sanitize-head(node.child, keep-box-labels: keep-box-labels)
+  } else { node }
+} else if node.func() in safe-leaves {
+  if not node.has("label") {
+    node
+  } else if node.func() == h {
+    h(node.amount)
+  } else if node.func() == smartquote {
+    smartquote(double: node.at("double", default: true))
+  } else { node.func()() }
+} else if node.func() == text {
+  if node.has("text") { text(node.text) } else { [] }
+} else if node.func() == symbol-func {
+  if node.has("label") and node.has("text") { text(node.text) } else { node }
 } else if node.func() in inline-wrappers {
   let fn = node.func()
   let fields = node.fields()
   let inner = fields.remove("body")
   let _ = fields.remove("label", default: none)
-  fn(..fields, sanitize-head(inner))
+  fn(..fields, sanitize-head(inner, keep-box-labels: keep-box-labels))
 } else if node.func() == link {
-  link(node.dest, sanitize-head(node.body))
+  link(node.dest, sanitize-head(node.body, keep-box-labels: keep-box-labels))
 } else if node.func() == raw {
   let fields = node.fields()
   let source = fields.remove("text")
   let _ = fields.remove("label", default: none)
   raw(..fields, source)
-} else if node.func() == math.equation and node.has("label") {
-  let fields = node.fields()
-  let inner = fields.remove("body")
-  let _ = fields.remove("label", default: none)
-  math.equation(..fields, inner)
-} else if node.func() == text and node.has("text") and node.has("label") {
-  text(node.text)
+} else if node.func() == math.equation {
+  if node.has("label") {
+    let fields = node.fields()
+    let inner = fields.remove("body")
+    let _ = fields.remove("label", default: none)
+    math.equation(..fields, inner)
+  } else { node }
+} else if node.func() == box {
+  let inner = node.at("body", default: none)
+  if (keep-box-labels or not node.has("label")) and not has-unsafe(
+    inner, keep-box-labels: keep-box-labels,
+  ) { node } else { sanitize-head(inner, keep-box-labels: keep-box-labels) }
+} else if node.func() == metadata {
+  if node.has("label") { [] } else { node }
+} else if node.has("body") {
+  sanitize-head(node.body, keep-box-labels: keep-box-labels)
 } else {
-  node
+  []
 }
 // Flatten inline content into spaces, styled text pieces, and atomic inline items.
 #let inline-tokens(node, wrap: x => x) = if node == none or node == [] {
@@ -99,33 +135,53 @@
 }
 #let render-group(group) = group.map(token => token.content).join()
 #let render-groups(groups) = groups.map(render-group).join([ ])
-// Insert soft zero-width break opportunities only when Typst's own layout cannot
-// wrap `tok` inside `budget` (leaving CJK and normally breakable words intact).
+// Count wrapped lines accurately, accounting for paragraph leading between lines.
+#let wrapped-lines(body, budget) = {
+  let one = measure([A]).height
+  let step = measure([A\ A]).height - one
+  let h = measure(width: budget, body).height
+  if step <= zero { 1 } else { 1 + calc.round((h - one) / step) }
+}
+// Break only indivisible runs wider than `budget`, keeping native CJK breaks intact.
+#let fix-segment(seg, budget) = {
+  let sw = measure(seg).width
+  if budget <= zero or sw <= budget { return seg }
+  let lines = wrapped-lines(seg, budget)
+  if lines <= 1 { return seg.clusters().join("\u{200b}") }
+  if lines >= calc.ceil(sw / budget) { return seg }
+  let cs = seg.clusters()
+  if cs.len() <= 2 { return cs.join("\u{200b}") }
+  let mid = calc.quo(cs.len(), 2)
+  fix-segment(cs.slice(0, mid).join(), budget) + fix-segment(cs.slice(mid).join(), budget)
+}
+// Insert soft zero-width break opportunities only where Typst cannot wrap a run
+// within `budget`, checking each hyphen/slash segment before verifying the whole token.
 #let break-long-token(tok, budget) = {
   let w = measure(tok).width
   if budget <= zero or w <= budget { return tok }
-  let one-h = measure(tok).height
-  let wrapped-h = measure(width: budget, tok).height
-  let est-lines = calc.ceil(w / budget)
-  if wrapped-h > one-h * 1.1 and wrapped-h >= one-h * calc.max(1, est-lines - 1) {
-    return tok
-  }
   let segs = tok.text.matches(regex("[^-/]+[-/]?|[-/]")).map(m => m.text)
-  let out = segs.map(seg => {
-    let sw = measure(seg).width
-    if sw <= budget {
-      seg
-    } else {
-      let sh = measure(seg).height
-      let swh = measure(width: budget, seg).height
-      let sl = calc.ceil(sw / budget)
-      if swh <= sh * 1.1 or swh < sh * calc.max(1, sl - 1) {
-        seg.clusters().join("\u{200b}")
-      } else { seg }
-    }
-  }).join(default: "")
-  let after-h = measure(width: budget, out).height
-  if after-h <= one-h * 1.1 or after-h < one-h * calc.max(1, est-lines - 1) {
+  let out = segs.map(seg => fix-segment(seg, budget)).join(default: "")
+  if wrapped-lines(out, budget) < calc.ceil(w / budget) {
     tok.text.clusters().join("\u{200b}")
   } else { out }
+}
+// True only if `node` contains a non-whitespace token wider than `budget`.
+#let has-long-token(node, budget) = if budget <= zero or node == none or node == [] {
+  false
+} else if type(node) == str {
+  node.matches(regex("[^ \t\r\n]+")).any(m => measure(m.text).width > budget)
+} else if node.func() == text and node.has("text") {
+  has-long-token(node.text, budget)
+} else if node.func() == raw {
+  node.text.matches(regex("[^ \t\r\n]+")).any(m => measure(raw(m.text)).width > budget)
+} else if node.func() == sequence-func {
+  node.children.any(child => has-long-token(child, budget))
+} else if node.func() == styled-func {
+  let base = measure(node.child).width
+  let factor = if base > zero { measure(node).width / base } else { 1.0 }
+  has-long-token(node.child, budget / factor)
+} else if node.func() in inline-wrappers or node.func() == link {
+  has-long-token(node.body, budget)
+} else {
+  false
 }

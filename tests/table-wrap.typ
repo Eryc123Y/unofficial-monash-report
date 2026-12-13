@@ -1,6 +1,7 @@
-// Tables wrap normal text ragged, break unbreakable tokens inside auto/fr cells
-// without overflowing or breaking multi-page pagination, keep CJK at full size,
-// handle colspan/rowspan/raw/labels safely, and honour align overrides.
+// Tables wrap normal text ragged, break unbreakable runs inside auto/fr cells
+// (including first/middle hyphen/slash runs), keep mixed auto+fr tracks visible,
+// resolve em lengths, repeat short column-gutter arrays, preserve user show rules,
+// keep CJK at full size, and paginate multi-page tables natively.
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": test-wide-width, label-size, zero
 #let mode = sys.inputs.at("mode", default: "assignment")
@@ -26,24 +27,61 @@
   columns: (test-wide-width / 2, test-wide-width / 2),
   [#mark("wide-left")Left], [Right#mark("wide-right")],
 )
-// M1a: unbreakable col 1 + wrapping col 2 must not overlap or overflow.
+// Short column-gutter arrays repeat the last gutter value just like Typst does.
+#table(
+  columns: (140pt, 140pt, 140pt), column-gutter: (30pt,),
+  [Left], [Middle], [Right#mark("short-gutter-right")],
+)
+#table(
+  columns: (140pt, 140pt, 140pt), column-gutter: (30pt, 30pt),
+  [Left], [Middle], [Right#mark("full-gutter-right")],
+)
+// Font-relative em tracks and gutters resolve cleanly against absolute widths.
+#table(
+  columns: (10em, 1fr), column-gutter: 1em,
+  [Fixed em], [#("W" * 40)#mark("em-right")],
+)
+// User text show rules stay intact on table cells that already fit.
+#[
+  #show "New York": [#metadata((ny-replaced: true))NYC]
+  #table([New York])
+]
+// Overlong first/middle hyphen and slash runs wrap cleanly without overlapping col 2.
+#table(
+  columns: (1fr, 1fr),
+  [#("W" * 45 + "-end")#mark("hyph-end")], [#mark("hyph-right-start")RIGHT#mark("hyph-right-end")],
+)
+#table(
+  columns: (1fr, 1fr),
+  [#("W" * 25 + "/abc")#mark("slash-tok-end")], [#mark("slash-col2")#lorem(20)],
+)
+// Mixed auto + fr tracks keep fr content inside page bounds without clipping.
+#table(
+  columns: (auto, 1fr), align: left,
+  [#lorem(50)], [#mark("mix1-start")#("W" * 18)#mark("mix1-end")],
+)
+#table(
+  columns: (auto, 1fr, 1fr), align: left,
+  [#lorem(50)], table.cell(colspan: 2)[#mark("mix2-start")#("W" * 26)#mark("mix2-end")],
+)
+#table(columns: (auto, 1fr), [#("W" * 50)#mark("mix3-c1")], [#mark("mix3-c2")NEXT])
+#table(columns: (auto, 1fr), [#lorem(20)], [#mark("mix4-c2")NEXT2#mark("mix4-end")])
+// Unbreakable col 1 + wrapping col 2 in (auto, auto) and omitted columns.
 #table(
   columns: 2, table.header[Token][Notes],
   [#mark("m1-c1-start")#("W" * 50)#mark("m1-c1-end")], [#mark("m1-c2-start")#lorem(40)],
 )
-// M1b: omitted columns defaults to a single auto column and stays in bounds.
 #table([#mark("omit-start")#("W" * 60)#mark("omit-end")])
-// B2: colspan >= 2 starting at col >= 1 and rowspan with no/short column-gutter.
+// Colspan >= 2 starting at col >= 1, rowspan, inline raw, and labeled cell wrapper.
 #table(
   columns: 3,
   table.cell(rowspan: 2)[Row], table.cell(colspan: 2)[Spanned#mark("span-end")],
   [A], [B],
 )
 #table(columns: 3, column-gutter: (4pt,), [X], table.cell(colspan: 2)[Short gutter])
-// B3 & B4: inline raw without explicit block field, long raw, and labeled inline wrapper.
 #table(columns: 2, [#raw("abc")], [A *Test* <cell-label> B])
 #table(columns: 2, [#raw("W" * 60)#mark("raw-end")], [X])
-// M2: CJK wraps natively at full font size; "1/"*100 and NBSP wrap in bounds.
+// CJK wraps natively at full font size; "1/"*100 and NBSP wrap in bounds.
 #table(
   columns: 2, table.header[CJK][Tag],
   [#mark("cjk-top")#context metadata((cjk-size: text.size.pt()))#("汉字" * 80)#mark("cjk-end")],
@@ -51,11 +89,6 @@
 )
 #table(columns: 2, [#("1/" * 100)#mark("slash-end")], [X#mark("slash-x")])
 #table(columns: 2, [#("abc\u{00a0}" * 60)#mark("nbsp-end")], [X#mark("nbsp-x")])
-// Fractional columns with an ultra-long unbreakable token stay in bounds.
-#table(
-  columns: (1fr, 1fr), table.header[Key][Token],
-  [id], [#("W" * 54)#mark("fr-end")],
-)
 // Default alignment is left for col 0 and right for later cols; explicit align overrides it.
 #table(columns: (1fr, 1fr), table.header[Metric][Notes], [Alpha], [x#mark("default-col2")])
 #table(
@@ -66,7 +99,7 @@
   #set table(align: left)
   #table(columns: (1fr, 1fr), table.header[Metric][Notes], [Alpha], [x#mark("set-left-col2")])
 ]
-// B1: 120-row multi-page table with unbreakable tokens and footer paginates natively.
+// 120-row multi-page table with unbreakable tokens and footer paginates natively.
 #figure(
   table(
     columns: (auto, 1fr), table.header[Row][Token],
@@ -84,35 +117,41 @@
   let left-edge = page.margin.left
   let right-edge = page.width - page.margin.right
   for name in (
-    "wrap-right", "wide-left", "wide-right", "m1-c1-start", "m1-c1-end", "omit-start",
-    "omit-end", "span-end", "raw-end", "cjk-end", "cjk-x", "slash-end", "slash-x",
-    "nbsp-end", "nbsp-x", "fr-end",
+    "wrap-right", "wide-left", "wide-right", "short-gutter-right", "full-gutter-right",
+    "em-right", "hyph-end", "hyph-right-end", "slash-tok-end", "mix1-start", "mix1-end",
+    "mix2-start", "mix2-end", "mix3-c1", "mix4-end", "m1-c1-start", "m1-c1-end",
+    "omit-start", "omit-end", "span-end", "raw-end", "cjk-end", "cjk-x",
+    "slash-end", "slash-x", "nbsp-end", "nbsp-x",
   ) {
     let x = at(name).x
     assert(x >= left-edge - 0.5pt, message: name + " overflows left margin: " + repr(x))
     assert(x <= right-edge + 0.5pt, message: name + " overflows right margin: " + repr(x))
   }
+  // Short column-gutter array (30pt,) scales identically to explicit (30pt, 30pt).
   assert(
-    at("m1-c1-end").x < at("m1-c2-start").x,
-    message: "col 1 overlapped col 2: " + repr((at("m1-c1-end"), at("m1-c2-start"))),
+    calc.abs((at("short-gutter-right").x - at("full-gutter-right").x).pt()) < 0.5,
+    message: "short column-gutter differed from repeated gutter",
   )
+  // User show "New York": [NYC] remained active inside table.
+  let ny-hits = query(metadata)
+    .filter(m => type(m.value) == dictionary and m.value.at("ny-replaced", default: false))
+  assert.eq(ny-hits.len(), 1, message: "user text show rule broken inside table")
+  // First/intermediate wrapped lines stay left of col 2 (verify multi-line break occurred).
+  assert(at("hyph-end").y > at("hyph-right-start").y + 20pt, message: "W*45-end did not wrap")
+  assert(at("hyph-end").x < at("hyph-right-start").x, message: "W*45-end overlapped RIGHT")
+  assert(at("slash-tok-end").y > at("slash-col2").y + 10pt, message: "W*25/abc did not wrap")
+  assert(at("mix3-c1").x < at("mix3-c2").x, message: "(auto, 1fr) col 1 overlapped NEXT")
+  assert(at("mix1-start").x < right-edge - 80pt, message: "(auto, 1fr) clipped fr column")
+  assert(at("mix2-start").x < right-edge - 120pt, message: "(auto, 1fr, 1fr) clipped span")
+  assert(at("m1-c1-end").x < at("m1-c2-start").x, message: "col 1 overlapped col 2")
   let cjk-size = query(metadata)
     .find(m => type(m.value) == dictionary and "cjk-size" in m.value).value.cjk-size
-  assert(
-    calc.abs(cjk-size - label-size.pt()) < 0.1,
-    message: "CJK table was shrunk: " + repr(cjk-size),
-  )
-  assert(
-    at("cjk-end").y > at("cjk-top").y + 20pt,
-    message: "CJK cell did not wrap across lines",
-  )
-  assert(
-    at("left-col2").x + 100pt < at("default-col2").x,
-    message: "explicit table align override did not left-align second column",
-  )
+  assert(calc.abs(cjk-size - label-size.pt()) < 0.1, message: "CJK shrunk: " + repr(cjk-size))
+  assert(at("cjk-end").y > at("cjk-top").y + 20pt, message: "CJK cell did not wrap")
+  assert(at("left-col2").x + 100pt < at("default-col2").x, message: "explicit align failed")
   assert(
     calc.abs((at("set-left-col2").x - at("left-col2").x).pt()) < 0.5,
-    message: "set table(align: left) did not left-align second column",
+    message: "set table(align: left) failed",
   )
   let rows = query(metadata)
     .filter(m => type(m.value) == dictionary and "mp-row" in m.value)

@@ -8,11 +8,18 @@
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #let min-size = (field-size * cover-table-min-scale).pt()
 #let authors = if variant == "long-token" {
-  ((
-    name: [#mark("authors-start")#context metadata((author-cell-size: text.size.pt()))A],
-    student-id: "12345678",
-    contribution: [#("W" * 45)#mark("contrib-end")],
-  ),)
+  (
+    (
+      name: [#mark("authors-start")#context metadata((author-cell-size: text.size.pt()))A],
+      student-id: "12345678",
+      contribution: [#("W" * 45)#mark("contrib-end")],
+    ),
+    (
+      name: [B],
+      student-id: "87654321",
+      contribution: [#mark("hyph-top")#("W" * 13 + "-ABC")#mark("hyph-end")],
+    ),
+  )
 } else {
   let count = if variant == "normal" { 3 } else if variant == "extreme" { 60 } else { 8 }
   range(count).map(i => (
@@ -76,10 +83,18 @@ Body text.
       message: "normal cover author table must match field-size: " + repr(sizes.last()),
     )
   } else if variant == "long-token" {
-    assert.eq(at("fields-start").page, 1, message: "single-author cover must fit on page 1")
+    assert.eq(at("fields-start").page, 1, message: "long-token cover must fit on page 1")
     assert(
       at("contrib-end").x <= page.width - page.margin.right + 0.5pt,
       message: "long cover contribution overflowed right margin",
+    )
+    assert(
+      at("hyph-end").x <= page.width - page.margin.right + 0.5pt,
+      message: "hyphenated cover contribution overflowed right margin",
+    )
+    assert(
+      at("hyph-end").y > at("hyph-top").y + 18pt,
+      message: "W*13-ABC did not break its overlong first segment across lines",
     )
   } else if variant == "compact" {
     assert.eq(at("fields-start").page, 1, message: "8-author cover should compact onto page 1")
