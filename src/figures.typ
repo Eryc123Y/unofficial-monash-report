@@ -4,6 +4,8 @@
 #import "inline.typ": soft-break-text, has-joined-overflow
 #import "tables.typ": table-columns, cell-horiz-inset, padded-gutters, resolve-mixed-columns
 #import "tables.typ": fixed-width, column-plan
+#import "table-floor.typ": safe-measure
+#let table-plans = state("unofficial-monash-report-table-plans", ())
 #let numberer(o, n) = context {
   if o.mode == "report" { chapter-prefixed(n, here()) } else { str(n) }
 }
@@ -40,6 +42,30 @@
     align: (x, y) => if x == 0 { left } else { right },
   )
   show table.cell: set text(top-edge: body-top-edge, bottom-edge: body-bottom-edge)
+  show table.cell: cell => context {
+    let plans = table-plans.get()
+    let depth = plans.len()
+    if depth == 0 or plans.last() == none { return cell }
+    let plan = plans.last()
+    let start = calc.min(cell.x, plan.ncols - 1)
+    let end = calc.min(start + cell.colspan, plan.ncols)
+    let span-w = plan.widths.slice(start, end).sum(default: plan.available)
+    let span-g = plan.gutters.slice(start, calc.max(start, end - 1)).sum(default: zero)
+    let cell-inset = if cell.has("inset") { cell.inset } else { auto }
+    let cell-x = cell-horiz-inset(
+      plan.table-inset, cell-inset, cell.x, cell.y, plan.default-x, plan.available,
+    )
+    let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
+    let join-break = has-joined-overflow(cell.body, budget)
+    show text: it => if it.has("label") and it.label == <monash-soft-broken> {
+      it
+    } else {
+      context if table-plans.get().len() == depth {
+        soft-break-text(it, budget, join-break: join-break)
+      } else { it }
+    }
+    cell
+  }
   show table: it => {
     set text(
       size: scaled(o, label-size), hyphenate: false,
@@ -57,14 +83,18 @@
         ..children,
         table.hline(stroke: table-rule + monash-black),
       )<monash-three-line-table>]
+      let push-plan(p) = table-plans.update(s => s + (p,))
+      let pop-plan = table-plans.update(s => if s.len() > 0 { s.slice(0, -1) } else { () })
       // Auto and fractional columns wrap unbreakable tokens inside overflowing cells
       // so multi-page tables paginate natively and user text show rules stay intact.
       // Only explicit fixed widths wider than the text column scale the whole table.
       layout(size => {
         let fitted = if size.width > zero and fixed-width(it, size.width) > size.width {
           let styled = make-table((:))
-          let ratio = size.width / measure(styled).width * full
+          let ratio = size.width / safe-measure(styled).width * full
+          push-plan(none)
           scale(x: ratio, y: ratio, reflow: true, styled)
+          pop-plan
         } else if size.width > zero {
           let cols = table-columns(it)
           let gutters = padded-gutters(it, cols.len(), size.width)
@@ -79,26 +109,14 @@
           let styled = make-table(
             if mixed.columns != cols { (columns: mixed.columns) } else { (:) },
           )
-          show table.cell: cell => context {
-            let start = calc.min(cell.x, plan.ncols - 1)
-            let end = calc.min(start + cell.colspan, plan.ncols)
-            let span-w = plan.widths.slice(start, end).sum(default: size.width)
-            let span-g = plan.gutters.slice(
-              start, calc.max(start, end - 1),
-            ).sum(default: zero)
-            let cell-inset = if cell.has("inset") { cell.inset } else { auto }
-            let cell-x = cell-horiz-inset(
-              plan.table-inset, cell-inset, cell.x, cell.y, plan.default-x, size.width,
-            )
-            let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
-            let join-break = has-joined-overflow(cell.body, budget)
-            show text: it => if it.has("label") and it.label == <monash-soft-broken> {
-              it
-            } else { context soft-break-text(it, budget, join-break: join-break) }
-            cell
-          }
+          push-plan(plan)
           styled
-        } else { make-table((:)) }
+          pop-plan
+        } else {
+          push-plan(none)
+          make-table((:))
+          pop-plan
+        }
         align(center, fitted)
       })
     }

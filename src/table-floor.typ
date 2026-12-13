@@ -26,41 +26,76 @@
     }
   }
 }
-#let has-ratio(v) = if type(v) == ratio {
-  v != 0 * full
+#let side-ratio(v) = if type(v) == ratio {
+  v
 } else if type(v) == relative {
-  v.ratio != 0 * full
-} else if type(v) == dictionary {
-  v.values().any(has-ratio)
-} else { false }
-#let strip-ratio(v) = if type(v) == ratio {
+  v.ratio
+} else { 0 * full }
+#let strip-ratio-val(v) = if type(v) == ratio {
   zero
 } else if type(v) == relative {
   v.length
-} else if type(v) == dictionary {
-  let out = (:)
-  for (k, val) in v { out.insert(k, strip-ratio(val)) }
-  out
 } else { v }
-#let safe-inset(fn) = it => if it.has("inset") and has-ratio(it.inset) {
-  let f = it.fields()
-  let b = f.remove("body", default: none)
-  let _ = f.remove("label", default: none)
-  f.inset = strip-ratio(f.inset)
-  if b != none { fn(..f, b) } else { fn(..f) }
+#let axis-ratios(v) = if type(v) == dictionary {
+  let rest = side-ratio(v.at("rest", default: zero))
+  let rx = if "x" in v { side-ratio(v.x) } else { rest }
+  let ry = if "y" in v { side-ratio(v.y) } else { rest }
+  let l = if "left" in v { side-ratio(v.left) } else { rx }
+  let r = if "right" in v { side-ratio(v.right) } else { rx }
+  let t = if "top" in v { side-ratio(v.top) } else { ry }
+  let b = if "bottom" in v { side-ratio(v.bottom) } else { ry }
+  (l + r, t + b)
+} else {
+  let r = side-ratio(v)
+  (2 * r, 2 * r)
+}
+#let strip-singular(v, bad-x, bad-y) = if type(v) == dictionary {
+  let out = (:)
+  for (k, val) in v {
+    let strip = (
+      (bad-x and k in ("left", "right", "x"))
+      or (bad-y and k in ("top", "bottom", "y"))
+      or ((bad-x or bad-y) and k == "rest")
+    )
+    out.insert(k, if strip { strip-ratio-val(val) } else { val })
+  }
+  out
+} else if bad-x or bad-y {
+  strip-ratio-val(v)
+} else { v }
+#let singular-limit = 0.9999 * full
+#let safe-inset(fn) = it => if it.has("inset") {
+  let (rx, ry) = axis-ratios(it.inset)
+  if rx >= singular-limit or ry >= singular-limit {
+    let f = it.fields()
+    let b = f.remove("body", default: none)
+    let _ = f.remove("label", default: none)
+    f.inset = strip-singular(it.inset, rx >= singular-limit, ry >= singular-limit)
+    if b != none { fn(..f, b) } else { fn(..f) }
+  } else { it }
 } else { it }
 #let safe-pad(it) = {
-  let f = it.fields()
-  if f.values().any(has-ratio) {
-    let b = f.remove("body")
+  let (l, r, t, b) = (it.left, it.right, it.top, it.bottom)
+  let rx = side-ratio(l) + side-ratio(r)
+  let ry = side-ratio(t) + side-ratio(b)
+  if rx >= singular-limit or ry >= singular-limit {
+    let f = it.fields()
+    let body = f.remove("body")
     let _ = f.remove("label", default: none)
-    for k in ("left", "right", "top", "bottom", "x", "y", "rest") {
-      if k in f { f.insert(k, strip-ratio(f.at(k))) }
-    }
-    pad(..f, b)
+    let bx = rx >= singular-limit
+    let by = ry >= singular-limit
+    pad(
+      ..f,
+      left: if bx { strip-ratio-val(l) } else { l },
+      right: if bx { strip-ratio-val(r) } else { r },
+      top: if by { strip-ratio-val(t) } else { t },
+      bottom: if by { strip-ratio-val(b) } else { b },
+      body,
+    )
   } else { it }
 }
-// Measure without triggering Typst's unbounded-ratio panic on 50% relative insets/pads.
+// Measure without triggering Typst's unbounded-ratio panic when horizontal or
+// vertical relative insets/pads sum to >= 100%, while keeping valid ratios intact.
 #let safe-measure(body) = measure({
   show block: safe-inset(block)
   show rect: safe-inset(rect)

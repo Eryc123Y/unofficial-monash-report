@@ -165,11 +165,66 @@
   table.cell[#box(width: 260pt, height: 36pt, stroke: 0.5pt)[#mark("tdef-x")S] Text],
   table.cell(inset: zero)[#mark("tdef-c2")#lorem(20)],
 )
-// Relative 50% inset/pad inside (auto, 1fr) tables never panics unbounded measurement.
+// Relative 50% inset/pad (explicit, styled, and inherited set rules) never panics.
 #table(columns: (auto, 1fr), align: left, block(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
 #table(columns: (auto, 1fr), align: left, rect(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
 #table(columns: (auto, 1fr), align: left, pad(x: 50%, box(width: 150pt)[X]), [#lorem(20)])
 #table(columns: (auto, 1fr), align: left, box(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
+#table(columns: (auto, 1fr), text(style: "italic", pad(x: 50%)[X]), [Second])
+#table(columns: (auto, 1fr), text(style: "italic", block(inset: 50%)[X]), [Second])
+#table(columns: (auto, 1fr), text(style: "italic", rect(inset: 50%)[X]), [Second])
+#table(columns: (auto, 1fr), text(style: "italic", box(inset: 50%)[X]), [Second])
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set block(inset: 50%)
+    #block(box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set rect(inset: 50%)
+    #rect(box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set pad(x: 50%)
+    #pad(box(width: 150pt)[X])], [#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left,
+  [#set box(inset: 50%)
+    #box(box(width: 150pt)[X])], [#lorem(20)],
+)
+// Non-singular 20% horizontal padding/inset around a 210pt box preserves its 350pt width.
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  pad(x: 20%, box(width: 210pt, height: 22pt, stroke: 0.5pt)[#mark("p20-x")S]),
+  [#mark("p20-c2")#lorem(20)], [#("W" * 30)], [OK],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  block(inset: 20%, box(width: 210pt, height: 22pt, stroke: 0.5pt)[#mark("b20-x")S]),
+  [#mark("b20-c2")#lorem(20)], [#("W" * 30)], [OK],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  rect(inset: 20%, box(width: 210pt, height: 22pt, stroke: 0.5pt)[#mark("r20-x")S]),
+  [#mark("r20-c2")#lorem(20)], [#("W" * 30)], [OK],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  box(inset: 20%, box(width: 210pt, height: 22pt, stroke: 0.5pt)[#mark("x20-x")S]),
+  [#mark("x20-c2")#lorem(20)], [#("W" * 30)], [OK],
+)
+// Explicit cell placement and nested inner tables never call outer inset callbacks out of bounds.
+#table(columns: (auto, 1fr), inset: (x, y) => (1pt,).at(y), table.cell(x: 1)[A], [B])
+#table(
+  columns: (1fr, 1fr), inset: (x, y) => (1pt, 2pt).at(x),
+  [#table(columns: 3, inset: 1pt, [a], [b], [c])], [B],
+)
+#table(
+  columns: (1fr, 1fr), inset: (x, y) => (1pt,).at(y),
+  [#table(columns: 1, inset: 1pt, [a], [b])], [B],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -361,6 +416,12 @@
     assert(
       at(prefix + "-c2").x >= at(prefix + "-x").x + 295pt - 0.5pt,
       message: prefix + " table horizontal inset was ignored or lost on partial cell inset",
+    )
+  }
+  for prefix in ("p20", "b20", "r20", "x20") {
+    assert(
+      at(prefix + "-c2").x >= at(prefix + "-x").x + 280pt - 0.5pt,
+      message: prefix + " 20% horizontal padding/inset was discarded in auto floor",
     )
   }
   assert(

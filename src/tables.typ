@@ -97,18 +97,31 @@
   let occupied = ()
   let (row, col) = (0, 0)
   for cell in table-cells(it.children) {
-    while (row, col) in occupied {
-      col += 1
-      if col >= ncols { col = 0; row += 1 }
-    }
     let is-cell = cell.func() == table.cell
-    let x = if is-cell and cell.has("x") and cell.x != auto { cell.x } else { col }
-    let y = if is-cell and cell.has("y") and cell.y != auto { cell.y } else { row }
+    let has-x = is-cell and cell.has("x") and cell.x != auto
+    let has-y = is-cell and cell.has("y") and cell.y != auto
+    let (x, y) = if has-x and has-y {
+      (cell.x, cell.y)
+    } else if has-x {
+      let ey = row
+      while (ey, cell.x) in occupied { ey += 1 }
+      (cell.x, ey)
+    } else if has-y {
+      let ex = 0
+      while ex < ncols and (cell.y, ex) in occupied { ex += 1 }
+      (calc.min(ex, ncols - 1), cell.y)
+    } else {
+      while (row, col) in occupied {
+        col += 1
+        if col >= ncols { col = 0; row += 1 }
+      }
+      (col, row)
+    }
     let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
     let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
     for dy in range(rspan) {
       for dx in range(cspan) {
-        if dy > 0 or dx > 0 { occupied.push((y + dy, x + dx)) }
+        occupied.push((y + dy, x + dx))
       }
     }
     let body = if is-cell { cell.body } else { cell }
@@ -146,8 +159,10 @@
         }
       }
     }
-    col = x + cspan
-    if col >= ncols { col = 0; row += 1 }
+    if not has-x and not has-y {
+      col = x + cspan
+      if col >= ncols { col = 0; row += 1 }
+    }
   }
   let (fr-nat, auto-sum) = (fr-span-need, zero)
   for (j, track) in columns.enumerate() {
@@ -234,5 +249,8 @@
       rem / calc.max(1, auto-count)
     }
   })
-  (ncols: ncols, widths: widths, gutters: gutters, table-inset: table-inset, default-x: default-x)
+  (
+    ncols: ncols, widths: widths, gutters: gutters,
+    table-inset: table-inset, default-x: default-x, available: available,
+  )
 }

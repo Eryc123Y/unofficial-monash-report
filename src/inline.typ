@@ -104,8 +104,10 @@
 } else if node.func() == text and node.has("text") {
   split-run-str(node.text, wrap, factor)
 } else if node.func() == styled-func {
-  let ws = measure({ show footnote: none; node }).width
-  let wp = measure({ show footnote: none; node.child }).width
+  let st = node.func()
+  let probe = probe-text("W")
+  let ws = measure(st(probe, node.styles)).width
+  let wp = measure(probe).width
   let scale = if ws <= zero or wp <= zero { 0.0 } else { ws / wp }
   if scale <= 0 { () } else { flat-run-items(node.child, wrap: wrap, factor: factor * scale) }
 } else if node.func() in inline-wrappers {
