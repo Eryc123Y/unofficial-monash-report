@@ -115,6 +115,36 @@
   [#mark("stbox1-box")#box(width: 200pt, height: 15pt, stroke: 1pt)[BOX]],
   [#mark("stbox1-ok")OK],
 )
+// Auto-sized block/rect/box insets add to inner width; explicit width: auto and
+// adjacent blocks split their structural children without inflating col 1.
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  block(inset: 35pt, box(width: 260pt, height: 32pt, stroke: 0.5pt)[#mark("blkin-x")X]),
+  [#mark("blkin-c2")#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: zero,
+  rect(inset: 35pt, box(width: 260pt, height: 32pt, stroke: 0.5pt)[#mark("rectin-x")X]),
+  [#mark("rectin-c2")#lorem(20)],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  block(width: auto)[#box[1] #("foo-" * 30)],
+  [#mark("blkauto-box")#box(width: 200pt, height: 15pt, stroke: 0.5pt)[BOX]],
+  [#mark("blkauto-ok")OK],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  rect(width: auto)[#box[1] #("foo-" * 30)],
+  [#mark("rctauto-box")#box(width: 200pt, height: 15pt, stroke: 0.5pt)[BOX]],
+  [#mark("rctauto-ok")OK],
+)
+#table(
+  columns: (auto, auto, 1fr), align: left, inset: zero,
+  [#block[#box[1] #("foo-" * 30)]#block[#box[2] Next]],
+  [#mark("adjblk-box")#box(width: 200pt, height: 15pt, stroke: 0.5pt)[BOX]],
+  [#mark("adjblk-ok")OK],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -287,6 +317,21 @@
     at("stbox1-ok").x >= at("stbox1-box").x + 200pt and at("stbox1-ok").x <= right-edge + 0.5pt,
     message: "nested styled box + hyphen text overlapped col 3 or right margin",
   )
+  assert(
+    at("blkin-c2").x >= at("blkin-x").x + 295pt,
+    message: "block(inset: 35pt) lost horizontal inset in auto floor",
+  )
+  assert(
+    at("rectin-c2").x >= at("rectin-x").x + 295pt,
+    message: "rect(inset: 35pt) lost horizontal inset in auto floor",
+  )
+  for prefix in ("blkauto", "rctauto", "adjblk") {
+    assert(
+      at(prefix + "-ok").x >= at(prefix + "-box").x + 200pt - 0.5pt
+        and at(prefix + "-box").x + 200pt <= right-edge + 0.5pt,
+      message: prefix + " squeezed col 2 box or pushed it past right margin",
+    )
+  }
   assert(
     at("grid-col2").x >= at("grid-start").x + 300pt,
     message: "auto column capped below fixed 300pt grid",

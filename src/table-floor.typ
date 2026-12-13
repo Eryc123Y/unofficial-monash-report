@@ -7,17 +7,6 @@
 } else if type(v) == relative and v.ratio == 0 * full {
   v.length.to-absolute()
 } else { none }
-#let rel-inset(v) = if v == none { zero } else {
-  let l = abs-length(v)
-  if l != none { l } else { zero }
-}
-#let dict-horiz-inset(inset) = if type(inset) == dictionary {
-  let fb = inset.at("x", default: inset.at("rest", default: zero))
-  rel-inset(inset.at("left", default: fb)) + rel-inset(inset.at("right", default: fb))
-} else { 2 * rel-inset(inset) }
-#let node-horiz-inset(node) = if not node.has("inset") { zero } else {
-  dict-horiz-inset(node.inset)
-}
 // Shrink multi-word text runs inside measured containers to their widest single word
 // so Typst's own layout engine computes exact minimum container widths (grids, stacks,
 // inset boxes, graphics) without letting prose inflate the unbreakable floor.
@@ -45,13 +34,27 @@
     node
   }).width
 }
-// Split a sequence into unbroken inline runs separated by breakable whitespace or breaks.
+#let block-funcs = (
+  block, rect, grid, table, stack, align, pad,
+  figure, heading, list, enum, terms, quote, par,
+)
+#let is-block-level(node) = if type(node) != content or node == [] {
+  false
+} else if node.func() in block-funcs {
+  true
+} else if node.func() == styled-func {
+  is-block-level(node.child)
+} else { false }
+// Split a sequence into unbroken inline runs; block containers always form their own runs.
 #let unbroken-runs(children) = {
   let runs = ()
   let cur = ()
   for c in children {
     if type(c) == content and c.func() in (space-func, linebreak, parbreak) {
       if cur.len() > 0 { runs.push(cur); cur = () }
+    } else if is-block-level(c) {
+      if cur.len() > 0 { runs.push(cur); cur = () }
+      runs.push((c,))
     } else {
       cur.push(c)
     }
@@ -123,12 +126,17 @@
   type(node.width) in (ratio, relative) and abs-length(node.width) == none
 ) {
   zero
-} else if node.func() in (block, rect) and not node.has("width") and node.has("body") {
+} else if node.func() in (block, rect) and node.at("width", default: auto) == auto and (
+  node.has("body")
+) {
   let inner = min-fixed-in(node.body, wrap)
   if inner > zero {
-    if node.has("inset") {
-      measure(wrap(box(width: inner, inset: node.inset))).width
-    } else { inner }
+    let fields = node.fields()
+    let _ = fields.remove("body", default: none)
+    let _ = fields.remove("label", default: none)
+    let _ = fields.remove("width", default: none)
+    let _ = fields.remove("height", default: none)
+    measure(wrap((node.func())(..fields, width: auto, box(width: inner)))).width
   } else { zero }
 } else {
   measure-container(wrap(node))

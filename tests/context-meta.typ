@@ -41,6 +41,14 @@
   [Lab #context [#box([Study#footnote[HiddenNote]])]]
 } else if variant == "block-fn" {
   [Lab #context [#block([Study#footnote[HiddenNote]])]]
+} else if variant == "grid-rows-fn" {
+  [Lab #context [#grid(columns: 1, [Alpha], [Beta#footnote[HiddenNote]])]]
+} else if variant == "grid-fixed-row-fn" {
+  [Lab #context [#grid(columns: 1, rows: (12pt,), [Alpha#footnote[HiddenNote]])]]
+} else if variant == "stack-ttb-fn" {
+  [Lab #context [#stack(dir: ttb, [Alpha], [Beta#footnote[HiddenNote]])]]
+} else if variant == "par-fn" {
+  [Lab #context [Alpha#parbreak()Beta#footnote[HiddenNote]]]
 } else if mode == "report" {
   [Lab #context [Page #counter(page).display()#footnote[HiddenNote]]]
 } else {
@@ -50,6 +58,7 @@
   "fn-short", "boxed-fn", "height-fn", "fixed-fn", "math-fn",
   "pow-fn", "frac-fn", "sup-fn", "sub-fn", "bold-fn",
   "rich-fn", "ital-fn", "grid-fn", "table-fn", "stack-fn", "box-fn", "block-fn",
+  "grid-rows-fn", "grid-fixed-row-fn", "stack-ttb-fn", "par-fn",
 )
 #show: if mode == "report" {
   report.with(title: [Context Metadata], short-title: short-val, outline: true)

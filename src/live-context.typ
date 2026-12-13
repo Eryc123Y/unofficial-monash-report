@@ -3,8 +3,23 @@
 #let unwrap-sized(it) = if it.has("body") and (
   it.at("width", default: auto) != auto or it.at("height", default: auto) != auto
 ) { it.body } else { it }
+#let flatten-cells(children) = {
+  let out = ()
+  for c in children {
+    if c.func() in (grid.header, grid.footer, table.header, table.footer) {
+      out += flatten-cells(c.children)
+    } else if c.func() in (grid.cell, table.cell) {
+      out.push(c.body)
+    } else if c.func() not in (grid.hline, grid.vline, table.hline, table.vline) {
+      out.push(c)
+    }
+  }
+  out.join()
+}
 #let has-hidden-footnote(node) = {
   let probe = {
+    show grid: it => flatten-cells(it.children)
+    show table: it => flatten-cells(it.children)
     show box: it => if it.has("label") and it.label == <monash-fn-probe> {
       it
     } else { unwrap-sized(it) }
@@ -22,6 +37,8 @@
     node
   }
   let base = {
+    show grid: it => flatten-cells(it.children)
+    show table: it => flatten-cells(it.children)
     show box: unwrap-sized
     show block: unwrap-sized
     show rect: unwrap-sized
@@ -65,6 +82,11 @@
 } else if reject { line(length: probe-unit) } else { it }
 #let measure-marked(node, on-match, reject-custom: false) = measure({
   show footnote: none
+  show grid: it => if reject-custom { line(length: probe-unit) } else { it }
+  show table: it => if reject-custom { line(length: probe-unit) } else { it }
+  show stack: it => if reject-custom { line(length: probe-unit) } else { it }
+  show parbreak: it => if reject-custom { line(length: probe-unit) } else { it }
+  show linebreak: it => if reject-custom { line(length: probe-unit) } else { it }
   show strong: it => [\u{E001}#it.body\u{E002}]
   show emph: it => [\u{E003}#it.body\u{E004}]
   show smallcaps: it => [\u{E005}#it.body\u{E006}]
@@ -77,6 +99,37 @@
   show regex("(?s).+"): on-match
   node
 })
+// Validate RFC 3629 UTF-8 byte sequences before decoding so `str(bytes(...))` never panics.
+#let valid-utf8(bs) = {
+  let (i, n) = (0, bs.len())
+  while i < n {
+    let b0 = bs.at(i)
+    if b0 < 0 or b0 > 255 { return false }
+    if b0 <= 0x7F {
+      i += 1
+    } else if b0 >= 0xC2 and b0 <= 0xDF {
+      if i + 1 >= n { return false }
+      let b1 = bs.at(i + 1)
+      if b1 < 0x80 or b1 > 0xBF { return false }
+      i += 2
+    } else if b0 >= 0xE0 and b0 <= 0xEF {
+      if i + 2 >= n { return false }
+      let (b1, b2) = (bs.at(i + 1), bs.at(i + 2))
+      if b1 < 0x80 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF { return false }
+      if (b0 == 0xE0 and b1 < 0xA0) or (b0 == 0xED and b1 > 0x9F) { return false }
+      i += 3
+    } else if b0 >= 0xF0 and b0 <= 0xF4 {
+      if i + 3 >= n { return false }
+      let (b1, b2, b3) = (bs.at(i + 1), bs.at(i + 2), bs.at(i + 3))
+      if b1 < 0x80 or b1 > 0xBF or b2 < 0x80 or b2 > 0xBF or b3 < 0x80 or b3 > 0xBF {
+        return false
+      }
+      if (b0 == 0xF0 and b1 < 0x90) or (b0 == 0xF4 and b1 > 0x8F) { return false }
+      i += 4
+    } else { return false }
+  }
+  true
+}
 #let parse-rich-text(s) = {
   let stack = ((close: none, fn: none, parts: ()),)
   let buf = ""
@@ -103,6 +156,14 @@
 #let extract-rich-text(node, sz, full-sz) = {
   let non-text = measure-marked(node, none, reject-custom: true)
   if non-text.width > zero or non-text.height > zero { return none }
+  let unit-sz = measure-marked(node, it => box(width: probe-unit, height: probe-unit))
+  if unit-sz.width == zero and unit-sz.height == zero and sz.width == zero and sz.height == zero {
+    return []
+  }
+  let tol = probe-unit / 10
+  if calc.abs(unit-sz.width - probe-unit) > tol or calc.abs(unit-sz.height - probe-unit) > tol {
+    return none
+  }
   let (f, s, c, w, st) = (text.font, text.size, text.fill, text.weight, text.style)
   let (tr, sp, sr) = (text.tracking, text.spacing, text.stretch)
   let stats = measure-marked(node, it => context {
@@ -117,7 +178,6 @@
   })
   let n-nodes = int(calc.round(stats.width / probe-unit))
   let n-bytes = int(calc.round(stats.height / probe-unit))
-  if n-nodes == 0 and n-bytes == 0 and sz.width == zero and sz.height == zero { return [] }
   if n-nodes != 1 or n-bytes <= 0 or n-bytes > 256 { return none }
   let out = ()
   let i = 0
@@ -132,12 +192,14 @@
     })
     let wv = int(calc.round(chunk.width / probe-unit))
     let hv = int(calc.round(chunk.height / probe-unit))
+    if wv < 0 or wv > 65535 or hv < 0 or hv > 65535 { return none }
     let vals = (calc.rem(wv, 256), calc.quo(wv, 256), calc.rem(hv, 256), calc.quo(hv, 256))
     for k in range(4) {
       if i + k < n-bytes { out.push(vals.at(k)) }
     }
     i += 4
   }
+  if not valid-utf8(out) { return none }
   let rebuilt = parse-rich-text(str(bytes(out)))
   if rebuilt == none { return none }
   let check-sz = measure(rebuilt)
