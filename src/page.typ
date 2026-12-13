@@ -4,6 +4,7 @@
 #import "inline.typ": word-groups, render-groups
 #import "sanitize.typ": sanitize-head
 #let config = state("unofficial-monash-report-config", none)
+#let doc-instance = counter("unofficial-monash-report-instance")
 #let in-outline = state("unofficial-monash-report-outline", false)
 #let current-config() = {
   let value = config.get()
@@ -64,7 +65,8 @@
   }
 }
 #let furniture(
-  o, left-text, right-text, top-rule: false, left-prefix: none, left-hloc: none, right-hloc: none,
+  o, left-text, right-text, top-rule: false, left-prefix: none,
+  left-hloc: none, right-hloc: none, left-keep-ctx: false, right-keep-ctx: false,
 ) = {
   set text(
     top-edge: compact-top-edge, bottom-edge: zero, font: o.heading-font,
@@ -74,8 +76,8 @@
   set par(justify: false, leading: zero)
   show linebreak: [ ]
   show footnote: none
-  let left-clean = sanitize-head(left-text, hloc: left-hloc)
-  let right-clean = sanitize-head(right-text, hloc: right-hloc)
+  let left-clean = sanitize-head(left-text, hloc: left-hloc, keep-context: left-keep-ctx)
+  let right-clean = sanitize-head(right-text, hloc: right-hloc, keep-context: right-keep-ctx)
   let prefix-clean = if left-prefix != none { sanitize-head(left-prefix) } else { none }
   // Each side keeps to one line. A side shorter than half the width leaves the rest
   // to the other side; otherwise both get half.
@@ -124,8 +126,9 @@
 #let running-head(o) = context {
   if o.mode == "assignment" {
     if here().page() > 1 {
-      let author-clean = sanitize-head(o.author, hloc: "author")
-      let id-clean = sanitize-head(o.student-id, hloc: "student-id")
+      let inst = doc-instance.get().first()
+      let author-clean = sanitize-head(o.author, hloc: ("author", inst))
+      let id-clean = sanitize-head(o.student-id, hloc: ("student-id", inst))
       let author = if present(o.author) and present(o.student-id) {
         [#author-clean (#id-clean)]
       } else if present(o.author) {
@@ -133,7 +136,7 @@
       } else if present(o.student-id) {
         id-clean
       }
-      furniture(o, o.short-title, author, left-hloc: "short-title")
+      furniture(o, o.short-title, author, left-keep-ctx: true)
     }
   } else {
     let item = current-chapter(here())
@@ -143,12 +146,12 @@
     let current = if item != none { item.body }
     let hloc = if item != none { item.location() }
     furniture(
-      o, current, o.short-title, left-prefix: prefix, left-hloc: hloc, right-hloc: "short-title",
+      o, current, o.short-title, left-prefix: prefix, left-hloc: hloc, right-keep-ctx: true,
     )
   }
 }
 #let footer(o) = context furniture(
-  o, o.short-title, counter(page).display(), top-rule: true, left-hloc: "short-title",
+  o, o.short-title, counter(page).display(), top-rule: true, left-keep-ctx: true,
 )
 #let page-style(o, body) = {
   set page(

@@ -1,7 +1,5 @@
 #import "design.typ": *
 #import "options.typ": present, date-text
-#import "ast.typ": has-context
-#import "sanitize.typ": capture-contexts
 #let balanced(body) = layout(size => {
   let height = measure(block(width: size.width, body)).height
   let low = size.width / 2
@@ -112,9 +110,6 @@
     [
       #set par(justify: false)
       #set text(top-edge: compact-top-edge, bottom-edge: zero)
-      #if has-context(o.short-title) {
-        place(hide(capture-contexts("short-title", o.short-title)))
-      }
       #if present(o.logo) or present(o.faculty) or present(o.semester) {
         place(top + left, grid(
           columns: (1fr, 1fr), align: bottom,

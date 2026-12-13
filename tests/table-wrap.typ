@@ -52,7 +52,17 @@
   #table(columns: (1fr, 1fr), [New York #("W" * 35)#mark("ny-mix-end")], [B])
   #table(columns: (60pt, 1fr), [New York #("W" * 12)#mark("ny-narrow-end")], [B])
   #table(columns: (1fr, 1fr), [Internationalization rules #("W" * 35)#mark("phrase-end")], [B])
+  #table(
+    columns: (1fr, 1fr), align: left,
+    [New York #("W" * 15)#strong[#("W" * 15)#mark("ny-join-end")]], [#mark("ny-join-right")RIGHT],
+  )
 ]
+// Link-joined unbreakable runs wrap cleanly without colliding with col 2.
+#table(
+  columns: (1fr, 1fr), align: left,
+  [#("W" * 15)#link("https://example.org")[#("W" * 15)#mark("link-join-end")]],
+  [#mark("link-join-right")RIGHT],
+)
 // Larger styled text inside a cell wraps against its own rendered size, not outer text size.
 #table(
   columns: (1fr, 1fr), align: left,
@@ -69,6 +79,12 @@
   columns: (auto, 1fr), align: left,
   [#box(inset: 30pt)[#mark("inset-inner")#box(width: 270pt, height: 30pt, stroke: 0.5pt)[END]]],
   [#mark("inset-col2")#lorem(40)],
+)
+// Fixed-width grid inside an auto column is never capped below its track width.
+#table(
+  columns: (auto, 1fr), align: left,
+  grid(columns: (300pt,), stroke: 0.5pt, [#mark("grid-start")BOX]), [#mark("grid-col2")#lorem(25)],
+  [#("W" * 25)#mark("grid-w-end")], [#mark("grid-ok")ok],
 )
 // Adjacent styled fragments forming one unbreakable run wrap cleanly without overlap.
 #table(
@@ -156,8 +172,8 @@
   let right-edge = page.width - page.margin.right
   for name in (
     "wrap-right", "wide-left", "wide-right", "short-gutter-right", "full-gutter-right",
-    "em-right", "ny-mix-end", "ny-narrow-end", "phrase-end", "large-end", "split-end",
-    "hyph-end", "hyph-right-end", "slash-tok-end",
+    "em-right", "ny-mix-end", "ny-narrow-end", "phrase-end", "ny-join-end", "link-join-end",
+    "large-end", "split-end", "grid-w-end", "hyph-end", "hyph-right-end", "slash-tok-end",
     "mix1-start", "mix1-end", "mix10-end", "mixspan-start", "mixspan-end",
     "mix2-start", "mix2-end", "mix3-c1", "mix4-end", "m1-c1-start", "m1-c1-end",
     "omit-start", "omit-end", "span-end", "raw-end", "cjk-end", "cjk-x",
@@ -175,7 +191,9 @@
   // User text show rules remained active in plain, narrow, mixed, and multi-word cells.
   let ny-hits = query(metadata)
     .filter(m => type(m.value) == dictionary and m.value.at("ny-replaced", default: false))
-  assert.eq(ny-hits.len(), 3, message: "user text show rule broken inside table")
+  assert.eq(ny-hits.len(), 4, message: "user text show rule broken inside table")
+  assert(at("ny-join-end").x < at("ny-join-right").x, message: "ny-join overlapped RIGHT")
+  assert(at("link-join-end").x < at("link-join-right").x, message: "link-join overlapped RIGHT")
   let phrase-hits = query(metadata)
     .filter(m => type(m.value) == dictionary and m.value.at("phrase-replaced", default: false))
   assert.eq(phrase-hits.len(), 1, message: "multi-word show rule broken inside mixed cell")
@@ -189,6 +207,11 @@
     at("inset-col2").x >= at("inset-inner").x + 300pt,
     message: "auto column ignored outer box inset around inner 270pt box",
   )
+  assert(
+    at("grid-col2").x >= at("grid-start").x + 300pt,
+    message: "auto column capped below fixed 300pt grid",
+  )
+  assert(at("grid-w-end").x < at("grid-ok").x, message: "grid row 2 token overlapped col 2")
   assert(at("split-end").x < at("split-right").x, message: "joined styled run overlapped RIGHT")
   assert(at("split-end").y > at("split-top").y + 10pt, message: "joined styled run did not wrap")
   // First/intermediate wrapped lines stay left of col 2 (verify multi-line break occurred).
@@ -203,7 +226,10 @@
   let cjk-size = query(metadata)
     .find(m => type(m.value) == dictionary and "cjk-size" in m.value).value.cjk-size
   assert(calc.abs(cjk-size - label-size.pt()) < 0.1, message: "CJK shrunk: " + repr(cjk-size))
-  assert(at("cjk-end").y > at("cjk-top").y + 20pt, message: "CJK cell did not wrap")
+  assert(
+    at("cjk-end").page > at("cjk-top").page or at("cjk-end").y > at("cjk-top").y + 20pt,
+    message: "CJK cell did not wrap",
+  )
   assert(at("left-col2").x + 100pt < at("default-col2").x, message: "explicit align failed")
   assert(
     calc.abs((at("set-left-col2").x - at("left-col2").x).pt()) < 0.5,

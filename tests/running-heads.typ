@@ -68,6 +68,17 @@ Contextual maths and smartquotes.
 = Sum $#lx + y$ <inner-lbl-head>
 Labeled math leaf.
 #pagebreak()
+= Formula $x + #context [1]$ Endtag <ctx-formula-head>
+Contextual term inside math.
+#pagebreak()
+= Formula #context [$a + #context [2]$] Endtag <ctx-nested-math>
+Nested contextual term inside contextual math.
+#pagebreak()
+= Result #context [$ a = 1 $] <ctx-eqblock>
+Contextual display equation renders inline and unnumbered in contents and headers.
+$ b = 2 $ <fn-sup-eq>
+Function supplement ref: #ref(<fn-sup-eq>, supplement: target => [Eq.]).
+#pagebreak()
 #heading(level: 1)[
   A Very Long Chapter on _Heuristic_ Search with $O(V + E log V)$ and *Weighted* Bounds That
   Continues Past Seventy Characters
@@ -128,6 +139,16 @@ Labeled math leaf.
   assert(repr(cm).contains("smartquote("), message: "contextual smartquote dropped: " + repr(cm))
   let il = sanitize-head(query(<inner-lbl-head>).first().body)
   assert(repr(il).contains("[X]"), message: "labeled math leaf dropped: " + repr(il))
+  assert.eq(
+    read-ctx(locate(<ctx-formula-head>)), ([1],),
+    message: "contextual term inside math dropped",
+  )
+  let nm = read-ctx(locate(<ctx-nested-math>)).first()
+  assert(repr(nm).contains("[2]"), message: "nested contextual math dropped term: " + repr(nm))
+  assert.eq(
+    counter(math.equation).at(locate(<fn-sup-eq>)).first(), 2,
+    message: "contextual display equation incremented equation counter in header or contents",
+  )
   if mode == "report" {
     assert.eq(current-chapter(locate(<before-chapters>)), none)
     assert.eq(current-chapter(locate(<after-unoutlined>)).body, [Notation])

@@ -6,38 +6,62 @@
   while b > a and items.at(b - 1) == [ ] { b -= 1 }
   items.slice(a, b).join()
 }
+// Reconstruct captured context slots (including nested contextual math equations).
 #let read-ctx(key) = {
   let slots = ()
   let (cd, skip) = (0, 0)
+  let eq-stack = ()
   for m in query(metadata) {
-    if type(m.value) == dictionary {
-      if m.value.at("monash-ctx-d", default: none) == key {
-        if cd == 0 and m.value.delta > 0 { slots.push(()) }
-        cd += m.value.delta
-      } else if m.value.at("monash-ctx-skip", default: none) == key {
-        skip += m.value.delta
-      } else if (
-        m.value.at("monash-ctx", default: none) == key
-        and cd > 0 and skip == 0 and slots.len() > 0
-      ) {
-        slots.at(-1).push(m.value.piece)
+    if type(m.value) != dictionary { continue }
+    let v = m.value
+    if v.at("monash-ctx-d", default: none) == key {
+      if v.delta > 0 {
+        if eq-stack.len() > 0 {
+          if cd == eq-stack.last().cd { eq-stack.at(-1).slots.push(()) }
+        } else if cd == 0 { slots.push(()) }
       }
+      cd += v.delta
+    } else if v.at("monash-ctx-skip", default: none) == key {
+      skip += v.delta
+    } else if v.at("monash-ctx-eq-s", default: none) == key {
+      if cd > 0 and skip == 0 {
+        eq-stack.push((cd: cd, fields: v.fields, inner: v.inner, slots: ()))
+      }
+    } else if v.at("monash-ctx-eq-e", default: none) == key {
+      if eq-stack.len() > 0 and eq-stack.last().cd == cd {
+        let frame = eq-stack.pop()
+        let resolved = frame.slots.map(trim-pieces)
+        let body = sanitize-math(frame.inner, resolved, 0).first()
+        let piece = math.equation(..frame.fields, body)
+        if eq-stack.len() > 0 {
+          if cd > eq-stack.last().cd and eq-stack.last().slots.len() > 0 {
+            eq-stack.at(-1).slots.at(-1).push(piece)
+          }
+        } else if slots.len() > 0 { slots.at(-1).push(piece) }
+      }
+    } else if v.at("monash-ctx", default: none) == key and cd > 0 and skip == 0 {
+      if eq-stack.len() > 0 {
+        if cd > eq-stack.last().cd and eq-stack.last().slots.len() > 0 {
+          eq-stack.at(-1).slots.at(-1).push(v.piece)
+        }
+      } else if slots.len() > 0 { slots.at(-1).push(v.piece) }
     }
   }
   slots.map(trim-pieces)
 }
-#let sanitize-node(node, slots, idx) = if type(node) != content or node == [] {
+#let sanitize-node(node, slots, idx, keep-ctx) = if type(node) != content or node == [] {
   (node, idx)
 } else if node.func() in stateful-funcs {
   ([], idx)
 } else if node.func() == context-func {
-  take-slot(slots, idx)
+  if keep-ctx { (node, idx) } else { take-slot(slots, idx) }
 } else if node.func() == sequence-func {
-  let (items, next) = map-seq(node.children, sanitize-node, slots, idx)
+  let step(n, s, i) = sanitize-node(n, s, i, keep-ctx)
+  let (items, next) = map-seq(node.children, step, slots, idx)
   (items.join(), next)
 } else if node.func() == styled-func {
   if node.has("label") or has-unsafe(node.child) {
-    sanitize-node(node.child, slots, idx)
+    sanitize-node(node.child, slots, idx, keep-ctx)
   } else { (node, idx) }
 } else if sanitize-leaf(node) != none {
   (sanitize-leaf(node), idx)
@@ -50,7 +74,7 @@
     let _ = fields.remove("label", default: none)
     let cur = idx
     if "supplement" in fields and type(fields.supplement) == content {
-      let (clean, next) = sanitize-node(fields.supplement, slots, cur)
+      let (clean, next) = sanitize-node(fields.supplement, slots, cur, keep-ctx)
       fields.supplement = clean
       cur = next
     }
@@ -61,18 +85,21 @@
   let fields = node.fields()
   let inner = fields.remove("body")
   let _ = fields.remove("label", default: none)
-  let (clean, next) = sanitize-node(inner, slots, idx)
+  let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx)
   (fn(..fields, clean), next)
 } else if node.func() == link {
-  let (clean, next) = sanitize-node(node.body, slots, idx)
+  let (clean, next) = sanitize-node(node.body, slots, idx, keep-ctx)
   (link(node.dest, clean), next)
 } else if node.func() == math.equation {
-  if not has-unsafe(node) {
+  let is-block = node.at("block", default: false)
+  if not has-unsafe(node) and not is-block {
     (node, idx)
   } else {
     let fields = node.fields()
     let inner = fields.remove("body")
     let _ = fields.remove("label", default: none)
+    fields.block = false
+    fields.numbering = none
     let (clean, next) = sanitize-math(inner, slots, idx)
     (math.equation(..fields, clean), next)
   }
@@ -84,24 +111,31 @@
     let fields = node.fields()
     let _ = fields.remove("body", default: none)
     let _ = fields.remove("label", default: none)
-    let (clean, next) = sanitize-node(inner, slots, idx)
+    let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx)
     (box(..fields, clean), next)
   }
 } else if node.has("body") {
-  sanitize-node(node.body, slots, idx)
+  sanitize-node(node.body, slots, idx, keep-ctx)
 } else {
   ([], idx)
 }
 // Strip footnotes, labels, context closures, and state updates before measuring
 // or rendering headings and metadata in running heads and contents entries.
-#let sanitize-head(node, hloc: none) = {
-  let slots = if hloc != none and has-context(node) { read-ctx(hloc) } else { () }
-  sanitize-node(node, slots, 0).first()
+#let sanitize-head(node, hloc: none, keep-context: false) = {
+  let slots = if not keep-context and hloc != none and has-context(node) {
+    read-ctx(hloc)
+  } else { () }
+  sanitize-node(node, slots, 0, keep-context).first()
 }
 #let mark-one(key, c) = {
-  metadata((monash-ctx-d: key, delta: 1))
+  show context-func: inner => if inner.has("label") and inner.label == <monash-internal-ctx> {
+    inner
+  } else {
+    metadata((monash-ctx-d: key, delta: 1))
+    inner
+    metadata((monash-ctx-d: key, delta: -1))
+  }
   c
-  metadata((monash-ctx-d: key, delta: -1))
 }
 #let mark-contexts(key, node) = if not has-context(node) {
   node
@@ -124,10 +158,7 @@
   }
   (node.func())(primary, ..fields)
 } else {
-  show context-func: c => if c.has("label") and c.label == <monash-internal-ctx> {
-    c
-  } else { mark-one(key, c) }
-  node
+  mark-one(key, node)
 }
 // Capture evaluated visible content (text, maths, quotes) of context blocks once at
 // their real site, skipping footnotes and internal ref contexts while keeping labels.
@@ -141,11 +172,11 @@
     let fields = eq.fields()
     let inner = fields.remove("body")
     let _ = fields.remove("label", default: none)
-    let clean = math.equation(..fields, sanitize-math(inner, (), 0).first())
-    metadata((monash-ctx: key, piece: clean))
-    metadata((monash-ctx-skip: key, delta: 1))
+    fields.block = false
+    fields.numbering = none
+    metadata((monash-ctx-eq-s: key, fields: fields, inner: inner))
     eq
-    metadata((monash-ctx-skip: key, delta: -1))
+    metadata((monash-ctx-eq-e: key))
   }
   show smartquote: q => {
     metadata((monash-ctx: key, piece: smartquote(double: q.at("double", default: true))))

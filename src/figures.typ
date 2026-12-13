@@ -148,7 +148,7 @@
     if it.form == "normal" and targets.len() == 1 and ours(target) {
       let supplement = if it.supplement == auto { default-supplement(o, target) } else if (
         type(it.supplement) == function
-      ) { it.supplement(target) } else { it.supplement }
+      ) { (it.supplement)(target) } else { it.supplement }
       let prefix = if supplement != none and supplement != [] { [#supplement~] } else { [] }
       link(target.location(), [#prefix#number-at(o, target)])
     } else { it }

@@ -1,66 +1,6 @@
-#import "design.typ": zero, full, table-body-inset, min-cell-budget
-#import "ast.typ": has-unsafe, sequence-func, styled-func
+#import "design.typ": zero, table-body-inset, min-cell-budget
 #import "sanitize.typ": sanitize-head
-#let sized-elements = (box, block, rect, square, circle, ellipse, image, line, polygon, curve)
-#let abs-length(v) = if type(v) == length {
-  v.to-absolute()
-} else if type(v) == relative and v.ratio == 0 * full {
-  v.length.to-absolute()
-} else { none }
-#let rel-inset(v) = if v == none { zero } else {
-  let l = abs-length(v)
-  if l != none { l } else { zero }
-}
-#let node-horiz-inset(node) = if not node.has("inset") {
-  zero
-} else if type(node.inset) == dictionary {
-  let fb = node.inset.at("x", default: node.inset.at("rest", default: zero))
-  rel-inset(node.inset.at("left", default: fb)) + rel-inset(node.inset.at("right", default: fb))
-} else {
-  2 * rel-inset(node.inset)
-}
-// Unbreakable minimum horizontal extent of explicit fixed-width boxes and graphics.
-#let min-fixed-width(node) = if type(node) != content or node == [] {
-  zero
-} else if node.func() == sequence-func {
-  node.children.map(min-fixed-width).fold(zero, calc.max)
-} else if node.func() == styled-func {
-  min-fixed-width(node.child)
-} else if node.func() == pad {
-  let left = if node.has("left") { abs-length(node.left) } else { none }
-  let right = if node.has("right") { abs-length(node.right) } else { none }
-  let inner = min-fixed-width(node.body)
-  if inner > zero {
-    inner + (if left != none { left } else { zero }) + (if right != none { right } else { zero })
-  } else { zero }
-} else if node.func() == scale {
-  measure(if has-unsafe(node) { sanitize-head(node) } else { node }).width
-} else if node.func() in sized-elements {
-  let explicit = if node.has("width") { abs-length(node.width) } else { none }
-  let line-len = if node.func() == line and node.has("length") {
-    abs-length(node.length)
-  } else { none }
-  if explicit != none {
-    explicit
-  } else if line-len != none {
-    line-len
-  } else if node.has("width") and type(node.width) in (ratio, relative) {
-    zero
-  } else if node.func() in (square, circle, ellipse, image, polygon, curve) {
-    measure(if has-unsafe(node) { sanitize-head(node) } else { node }).width
-  } else if node.has("body") {
-    let inner = min-fixed-width(node.body)
-    if inner > zero {
-      inner + node-horiz-inset(node)
-    } else if node.func() == box {
-      measure(sanitize-head(node)).width
-    } else { zero }
-  } else { zero }
-} else if node.has("body") {
-  min-fixed-width(node.body)
-} else {
-  zero
-}
+#import "table-floor.typ": min-fixed-width
 #let table-columns(it) = if type(it.columns) == int {
   (auto,) * calc.max(it.columns, 1)
 } else if type(it.columns) == array {
