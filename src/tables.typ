@@ -64,20 +64,21 @@
   let pad = if widths.len() > 0 { widths.last() } else { zero }
   widths + (pad,) * calc.max(count - widths.len(), 0)
 }
-// Preserve group boundaries around table.header and table.footer so partial last rows
-// advance to a new row before the following group starts.
-#let table-entries(children) = {
+// Tag each cell with its group id (0 for body; distinct positive ids for each
+// table.header / table.footer) so groups own exclusive rows without jumping cursors.
+#let table-entries(children, gid: 0, next-gid: 1) = {
   let out = ()
+  let ng = next-gid
   for child in children {
     if child.func() in (table.header, table.footer) {
-      out.push((sep: true))
-      out += table-entries(child.children)
-      out.push((sep: true))
+      let (sub, ng2) = table-entries(child.children, gid: ng, next-gid: ng + 1)
+      out += sub
+      ng = ng2
     } else if child.func() not in (table.hline, table.vline) {
-      out.push((sep: false, cell: child))
+      out.push((gid: gid, cell: child))
     }
   }
-  out
+  (out, ng)
 }
 // Cap overflowing `auto` tracks in mixed `auto`+`fr` tables (including multi-column
 // auto and fr spans) and return resolved tracks plus measured column widths.
@@ -99,15 +100,16 @@
   let min-w = (zero,) * ncols
   let fr-span-need = zero
   let occupied = ()
-  let (row, col, max-row) = (0, 0, -1)
-  for entry in table-entries(it.children) {
-    if entry.sep {
-      if max-row >= 0 {
-        row = calc.max(row, max-row + 1)
-        col = 0
-      }
-      continue
-    }
+  let row-owner = (:)
+  let cursors = (:)
+  let row-blocked(owners, ry, gid) = {
+    let owner = owners.at(str(ry), default: none)
+    owner != none and owner != gid
+  }
+  for entry in table-entries(it.children).first() {
+    let gid = entry.gid
+    let gkey = str(gid)
+    let (row, col) = cursors.at(gkey, default: (0, 0))
     let cell = entry.cell
     let is-cell = cell.func() == table.cell
     let has-x = is-cell and cell.has("x") and cell.x != auto
@@ -116,23 +118,28 @@
       (cell.x, cell.y)
     } else if has-x {
       let ey = row
-      while (ey, cell.x) in occupied { ey += 1 }
+      while row-blocked(row-owner, ey, gid) or (ey, cell.x) in occupied { ey += 1 }
       (cell.x, ey)
     } else if has-y {
       let ex = 0
       while ex < ncols and (cell.y, ex) in occupied { ex += 1 }
       (calc.min(ex, ncols - 1), cell.y)
     } else {
-      while (row, col) in occupied {
-        col += 1
-        if col >= ncols { col = 0; row += 1 }
+      while row-blocked(row-owner, row, gid) or (row, col) in occupied {
+        if row-blocked(row-owner, row, gid) {
+          col = 0
+          row += 1
+        } else {
+          col += 1
+          if col >= ncols { col = 0; row += 1 }
+        }
       }
       (col, row)
     }
     let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
     let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
-    max-row = calc.max(max-row, y + rspan - 1)
     for dy in range(rspan) {
+      row-owner.insert(str(y + dy), gid)
       for dx in range(cspan) {
         occupied.push((y + dy, x + dx))
       }
@@ -175,6 +182,7 @@
     if not has-x and not has-y {
       col = x + cspan
       if col >= ncols { col = 0; row += 1 }
+      cursors.insert(gkey, (row, col))
     }
   }
   let (fr-nat, auto-sum) = (fr-span-need, zero)

@@ -285,6 +285,39 @@
     [#mark("pftr-y")Y#lorem(20)],
   ),
 )
+// Pre-positioned header/footer/body cells at future row y: 1 never skip empty row 0.
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.header(table.cell(y: 1)[H]), [A], [B],
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.header(table.cell(x: 1, y: 1)[H]), [A], [B],
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.header(table.cell(y: 0)[H]), [A], [B],
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.footer(table.cell(y: 1)[H]), [A], [B],
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  [A], [B], table.footer(table.cell(y: 1)[H]),
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.cell(y: 1)[A], table.header([H]),
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  table.cell(x: 1, y: 1)[A], table.header([H]),
+)
+#table(
+  columns: (auto, 1fr), inset: (x, y) => (1pt, 2pt).at(y),
+  [A], table.footer([H]),
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
