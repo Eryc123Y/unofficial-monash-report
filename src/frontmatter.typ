@@ -1,5 +1,6 @@
 #import "design.typ": *
 #import "options.typ": present
+#import "inline.typ": sanitize-head
 #let frontmatter(o) = {
   if present(o.abstract) or o.keywords.len() > 0 {
     pad(x: abstract-inset)[
@@ -39,7 +40,7 @@
       let leader = if major { [] } else { box(width: 1fr, text(fill: monash-grey, repeat[.])) }
       let cells = (
         if numbered { (if major { text(fill: o.accent, prefix) } else { prefix },) } else { () }
-      ) + ([#it.element.body #leader], align(bottom, it.page()))
+      ) + ([#sanitize-head(it.element.body) #leader], align(bottom, it.page()))
       block(
         above: if major { contents-chapter-gap + contents-entry-gap } else { contents-entry-gap },
         below: zero,

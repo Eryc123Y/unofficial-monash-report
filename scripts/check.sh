@@ -84,11 +84,11 @@ report_tests=(no-logo logo stress numbering table-label table-wrap proof date co
 for file in "${report_tests[@]}"; do
   compile "tests/$file.typ" "build/$file-report.pdf" --input mode=report
 done
-for variant in normal extreme; do
+for variant in normal long-token extreme; do
   compile tests/cover-layout.typ "build/cover-layout-$variant.pdf" --input "variant=$variant"
 done
-for variant in whitespace-all names-only mixed-ids single-whitespace \
-  assignment-whitespace assignment-only-blank-id; do
+for variant in whitespace-all styled-blank names-only mixed-ids single-whitespace \
+  visible-container assignment-whitespace assignment-only-blank-id; do
   compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"
 done
 # Exercise label overrides and both question flags in both document modes.
@@ -208,7 +208,7 @@ if [[ -f README.md ]]; then
   rm -rf build/readme
   mkdir -p build/readme/assets
   cp tests/assets/placeholder.svg build/readme/assets/logo.svg
-  awk '/^```typst$/ {n++; in_code=1; next} /^```$/ {in_code=0} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
+  awk '/^```+typst$/ {n++; in_code=1; fence=substr($0, 1, index($0, "t") - 1); next} in_code && $0 == fence {in_code=0; next} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
   for file in build/readme/sample-*.typ; do
     [[ -e "$file" ]] && compile "$file" "${file%.typ}.pdf"
   done

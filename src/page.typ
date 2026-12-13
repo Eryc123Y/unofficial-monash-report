@@ -1,7 +1,7 @@
 #import "design.typ": *
 #import "options.typ": present
 #import "labels.typ": default-labels
-#import "inline.typ": word-groups, render-groups
+#import "inline.typ": word-groups, render-groups, sanitize-head
 #let config = state("unofficial-monash-report-config", none)
 #let in-outline = state("unofficial-monash-report-outline", false)
 #let current-config() = {
@@ -11,6 +11,7 @@
       mode: "assignment", accent: monash-blue,
       labels: default-labels, show-marks: true, question-box: true,
       heading-font: resolve-font(auto, heading-fonts),
+      math-font: resolve-font(auto, math-fonts),
     )
   } else { value }
 }
@@ -68,24 +69,28 @@
   )
   set par(justify: false, leading: zero)
   show linebreak: [ ]
+  show footnote: none
+  let left-clean = sanitize-head(left-text)
+  let right-clean = sanitize-head(right-text)
+  let prefix-clean = if left-prefix != none { sanitize-head(left-prefix) } else { none }
   // Each side keeps to one line. A side shorter than half the width leaves the rest
   // to the other side; otherwise both get half.
   let row = layout(size => {
     let available = size.width - furniture-gap
-    let left-full = if left-prefix != none { [#left-prefix#left-text] } else { [#left-text] }
+    let left-full = if prefix-clean != none { [#prefix-clean#left-clean] } else { [#left-clean] }
     let left-width = measure(left-full).width
-    let right-width = measure([#right-text]).width
+    let right-width = measure([#right-clean]).width
     let widths = if left-width + right-width <= available or left-width <= available / 2 {
       (left-width, available - left-width)
     } else if right-width <= available / 2 {
       (available - right-width, right-width)
     } else { (available / 2, available / 2) }
-    let left-cell = if left-prefix == none or left-width <= widths.first() {
+    let left-cell = if prefix-clean == none or left-width <= widths.first() {
       one-line(left-full, widths.first())
     } else {
-      let prefix-width = measure([#left-prefix]).width
+      let prefix-width = measure([#prefix-clean]).width
       if widths.first() - prefix-width > measure("…").width {
-        [#left-prefix#one-line([#left-text], widths.first() - prefix-width)]
+        [#prefix-clean#one-line([#left-clean], widths.first() - prefix-width)]
       } else {
         one-line(left-full, widths.first())
       }
@@ -93,7 +98,7 @@
     grid(
       columns: widths, column-gutter: furniture-gap,
       align(left, left-cell),
-      align(right, one-line([#right-text], widths.last())),
+      align(right, one-line([#right-clean], widths.last())),
     )
   })
   let rule = line(length: full, stroke: hairline + monash-grey-mid)

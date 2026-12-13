@@ -1,5 +1,5 @@
 // Proof bodies: plain strings, list/enum closing items, and closing display equations
-// whose equation numbers stay flush right with all other numbered equations.
+// whose equation numbers stay flush right with a real 6pt gap to the QED square.
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": qed-gap
 #let mode = sys.inputs.at("mode", default: "assignment")
@@ -8,7 +8,7 @@
     metadata((kind: "qed"))
     it
   }
-  show regex("^\((1\.1|1\.2|1\.3|1|2|3)\)$"): it => {
+  show regex("^\((1\.1|1\.2|1\.3|1\.4|1|2|3|4)\)$"): it => {
     metadata((kind: "eqnum", text: it.text))
     it
   }
@@ -41,6 +41,14 @@ Reference check: #box[#metadata((kind: "ref-start"))@eq-proof-end#metadata((kind
   $ a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9 + a_10 + a_11 + a_12
     = b_1 + b_2 + b_3 + b_4 $
 ]
+#theorem[Explicit per-equation right numbering overrides global left numbering.]
+#[
+  #set math.equation(number-align: left)
+  #proof[
+    Local alignment override gives
+    #math.equation(block: true, number-align: right)[$ p + q = r $]
+  ]
+]
 #let list-body = [
   We check:
   - first case;
@@ -52,7 +60,6 @@ Reference check: #box[#metadata((kind: "ref-start"))@eq-proof-end#metadata((kind
   + second case, which is long enough to need a second line of text in the proof here.
 ]
 #context {
-  // Same height as the body alone: the square adds no line.
   for body in (list-body, enum-body, [Inline text.]) {
     let width = 300pt
     let with-square = measure(block(width: width, proof(body))).height
@@ -68,11 +75,12 @@ Reference check: #box[#metadata((kind: "ref-start"))@eq-proof-end#metadata((kind
   let qeds = query(metadata)
     .filter(m => type(m.value) == dictionary and m.value.at("kind", default: none) == "qed")
     .map(m => m.location().position())
-  assert(nums.len() >= 3, message: "expected three numbered equations: " + repr(nums))
+  assert(nums.len() >= 4, message: "expected four numbered equations: " + repr(nums))
+  let qed-width = measure([□]).width
   let standalone = nums.at(0)
   let proof-eq = nums.at(1)
   let wide-eq = nums.at(2)
-  // Right edge of proof's closing equation number aligns with standalone equation number.
+  let override-eq = nums.at(3)
   assert(
     calc.abs((proof-eq.pos.x - standalone.pos.x).pt()) < 0.2,
     message: "closing equation number shifted left: " + repr((standalone, proof-eq)),
@@ -81,16 +89,25 @@ Reference check: #box[#metadata((kind: "ref-start"))@eq-proof-end#metadata((kind
     calc.abs((wide-eq.pos.x - standalone.pos.x).pt()) < 0.2,
     message: "wide closing equation number shifted left: " + repr((standalone, wide-eq)),
   )
-  // Proof 3's QED square sits to the left of proof-eq's number by qed-gap on the same line.
+  assert(
+    calc.abs((override-eq.pos.x - standalone.pos.x).pt()) < 0.2,
+    message: "override equation number shifted left: " + repr((standalone, override-eq)),
+  )
+  // Real gap between QED square right edge and equation number left edge matches qed-gap (6pt).
   let proof-qed = qeds.at(2)
+  let real-gap = proof-eq.pos.x - (proof-qed.x + qed-width)
   assert.eq(proof-qed.page, proof-eq.pos.page)
   assert(
-    proof-qed.x < proof-eq.pos.x - qed-gap + 0.5pt,
-    message: "QED square did not sit clear left of equation number: " + repr((proof-qed, proof-eq)),
+    calc.abs((real-gap - qed-gap).pt()) < 0.6,
+    message: "QED-to-number gap mismatch: " + repr((real-gap, qed-gap, proof-qed, proof-eq)),
   )
+  // Explicit number-align: right under global left numbering keeps the same 6pt gap.
+  let override-qed = qeds.at(5)
+  let override-gap = override-eq.pos.x - (override-qed.x + qed-width)
+  assert.eq(override-qed.page, override-eq.pos.page)
   assert(
-    calc.abs((proof-qed.y - proof-eq.pos.y).pt()) < 8.0,
-    message: "QED square not vertically aligned with equation number",
+    calc.abs((override-gap - qed-gap).pt()) < 0.6,
+    message: "override QED gap mismatch: " + repr((override-gap, qed-gap)),
   )
   // Wide closing equation drops QED square below the equation number line.
   let wide-qed = qeds.at(4)

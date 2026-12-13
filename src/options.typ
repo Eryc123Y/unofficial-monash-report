@@ -143,19 +143,25 @@
 } else {
   date
 }
+#let sequence-func = [].func()
+#let symbol-func = [~].func()
+#let styled-func = text(fill: monash-black)[].func()
+#let transparent-wrappers = (emph, strong, smallcaps, sub, super)
 #let blank(value) = if value == none {
   true
 } else if type(value) == str {
   value.trim() == ""
 } else if type(value) == content {
-  if value == [] or value.func() in ([ ].func(), linebreak, parbreak) {
+  if value == [] or value.func() in ([ ].func(), linebreak, parbreak, h, v) {
     true
-  } else if value.func() == text and value.has("text") {
+  } else if value.func() in (text, symbol-func) and value.has("text") {
     value.text.trim() == ""
-  } else if value.has("children") {
+  } else if value.func() == sequence-func {
     value.children.all(blank)
-  } else if value.has("child") {
+  } else if value.func() == styled-func {
     blank(value.child)
+  } else if value.func() in transparent-wrappers {
+    blank(value.body)
   } else {
     false
   }

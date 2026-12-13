@@ -291,8 +291,8 @@ and the row keeps its height only if `unit` or `semester` is set.
   comments. Caption below, labelled "Listing". Inline code has no decoration.
 - Display equations: centred, number right-aligned in parentheses.
 - Lists: nested bullets use a filled square at level 1, a hollow square at
-  level 2, and a short horizontal dash at level 3 (cycling thereafter), all
-  centred on the first line's x-height.
+  level 2, and a short horizontal dash at level 3 (cycling thereafter), each
+  with its vertical centre aligned on the first line's x-height midpoint.
 - Links and references are blue, not underlined.
 
 ### 4.8 The notch

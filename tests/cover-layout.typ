@@ -1,11 +1,34 @@
 // The report cover keeps the unit, title, subtitle and author details apart when
-// they are long, compacts a long author table onto page 1 when readable, matches
-// field-size on normal covers, and flows cleanly onto page 2 for extreme lists.
+// they are long, compacts a long author table onto page 1 when readable (keeping
+// text >= 8.4pt even with long unbreakable contributions), matches field-size on
+// normal covers, and paginates extreme author lists cleanly with no row overlap.
 #import "@preview/unofficial-monash-report:0.2.0": *
-#import "../src/design.typ": field-size, group-gap
+#import "../src/design.typ": field-size, cover-table-min-scale, group-gap
 #let variant = sys.inputs.at("variant", default: "compact")
 #let mark(name) = [#box(width: 0pt)#label(name)]
-#let count = if variant == "normal" { 3 } else if variant == "extreme" { 24 } else { 8 }
+#let min-size = (field-size * cover-table-min-scale).pt()
+#let authors = if variant == "long-token" {
+  ((
+    name: [#mark("authors-start")#context metadata((author-cell-size: text.size.pt()))A],
+    student-id: "12345678",
+    contribution: [#("W" * 45)#mark("contrib-end")],
+  ),)
+} else {
+  let count = if variant == "normal" { 3 } else if variant == "extreme" { 60 } else { 8 }
+  range(count).map(i => (
+    name: [
+      #if i == 0 {
+        mark("authors-start")
+        context metadata((author-cell-size: text.size.pt()))
+      }
+      #metadata((author-row: i))Author Number #i
+    ],
+    student-id: "1234567" + str(i),
+    contribution: if variant == "extreme" { "W" * 20 } else {
+      "Did part " + str(i) + " of the work and wrote it up"
+    },
+  ))
+}
 #show: report.with(
   font-size: if variant == "normal" { 14pt } else { 11pt },
   title: [#mark("title-start")An Empirical Study of Heuristic Search Algorithms for
@@ -16,16 +39,7 @@
   labels: (author: [#mark("table-top")Author]),
   subtitle: [A subtitle that is also rather long and will need to wrap onto a second line
     of the cover page#mark("subtitle-end")],
-  authors: range(count).map(i => (
-    name: [
-      #if i == 0 {
-        mark("authors-start")
-        context metadata((author-cell-size: text.size.pt()))
-      }Author Number #i
-    ],
-    student-id: "1234567" + str(i),
-    contribution: "Did part " + str(i) + " of the work and wrote it up",
-  )),
+  authors: authors,
   supervisor: [#mark("fields-start")Dr Someone], date: "1 November 2026", word-count: 5000,
   faculty: "Faculty of Information Technology", semester: "Semester 2, 2026",
   doc-type: [Final Report#mark("doc-type-end")],
@@ -51,11 +65,21 @@ Body text.
     .filter(m => type(m.value) == dictionary and "author-cell-size" in m.value)
     .map(m => m.value.author-cell-size)
   assert(sizes.len() > 0, message: "missing author cell size probe")
+  assert(
+    sizes.last() >= min-size - 0.05,
+    message: "cover author table shrank below 8.4pt floor: " + repr(sizes.last()),
+  )
   if variant == "normal" {
     assert.eq(at("fields-start").page, 1, message: "normal group cover must fit on page 1")
     assert(
       calc.abs(sizes.last() - field-size.pt()) < 0.05,
       message: "normal cover author table must match field-size: " + repr(sizes.last()),
+    )
+  } else if variant == "long-token" {
+    assert.eq(at("fields-start").page, 1, message: "single-author cover must fit on page 1")
+    assert(
+      at("contrib-end").x <= page.width - page.margin.right + 0.5pt,
+      message: "long cover contribution overflowed right margin",
     )
   } else if variant == "compact" {
     assert.eq(at("fields-start").page, 1, message: "8-author cover should compact onto page 1")
@@ -65,6 +89,18 @@ Body text.
       message: "cover fields collided with bottom margin/band",
     )
   } else if variant == "extreme" {
-    assert(at("fields-start").page >= 2, message: "24-author cover should flow cleanly to page 2")
+    assert(at("fields-start").page >= 2, message: "60-author cover should flow across pages")
+    let rows = query(metadata)
+      .filter(m => type(m.value) == dictionary and "author-row" in m.value)
+      .map(m => (r: m.value.author-row, p: m.location().page(), y: m.location().position().y))
+    assert.eq(rows.len(), 60, message: "missing extreme cover author rows")
+    for i in range(1, rows.len()) {
+      let prev = rows.at(i - 1)
+      let curr = rows.at(i)
+      assert(
+        curr.p > prev.p or (curr.p == prev.p and curr.y > prev.y + 1pt),
+        message: "extreme cover author rows overlapped at row " + str(i),
+      )
+    }
   }
 }

@@ -72,12 +72,19 @@
       #layout(size => context {
         let o = current-config()
         let eq-num = if last.has("numbering") { last.numbering } else { math.equation.numbering }
-        let numbered = eq-num != none and math.equation.number-align.x not in (left, start)
+        let align-x = if (
+          last.has("number-align") and type(last.number-align) == alignment
+            and last.number-align.x != none
+        ) { last.number-align.x } else { math.equation.number-align.x }
+        let numbered = eq-num != none and align-x not in (left, start)
         let num-width = if numbered {
           let current = counter(math.equation).get()
           let next = current.slice(0, -1) + (current.last() + 1,)
           measure({
-            set text(size: scaled(o, equation-size))
+            set text(
+              font: o.at("math-font", default: resolve-font(auto, math-fonts)),
+              size: scaled(o, equation-size),
+            )
             numbering(eq-num, ..next)
           }).width
         } else { zero }

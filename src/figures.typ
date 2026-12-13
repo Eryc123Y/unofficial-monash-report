@@ -1,7 +1,7 @@
 #import "design.typ": *
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
-#import "inline.typ": min-inline-width
+#import "inline.typ": break-long-token
 #let numberer(o, n) = context {
   if o.mode == "report" { chapter-prefixed(n, here()) } else { str(n) }
 }
@@ -27,9 +27,9 @@
   if supplement in (none, [], "") { [#number] } else { [#supplement #number] }
 }
 #let table-columns(it) = if type(it.columns) == int {
-  (auto,) * it.columns
+  (auto,) * calc.max(it.columns, 1)
 } else if type(it.columns) == array {
-  it.columns
+  if it.columns.len() == 0 { (auto,) } else { it.columns }
 } else { (it.columns,) }
 #let fixed-track(track, available) = if type(track) == length {
   track
@@ -48,103 +48,58 @@
     if type(right) == length { right } else { default-x }
   )
 } else { 2 * default-x }
-#let table-cells(children) = {
-  let out = ()
-  for child in children {
-    if child.func() in (table.header, table.footer) {
-      out += table-cells(child.children)
-    } else if child.func() not in (table.hline, table.vline) {
-      out.push(child)
-    }
-  }
-  out
-}
-// Minimum width needed so neither fixed columns nor unbreakable tokens in auto/fr
-// columns overflow `available`. Normal wrappable cells stay below `available`.
-#let min-table-width(it, available) = {
-  let columns = table-columns(it)
-  let ncols = columns.len()
-  if ncols == 0 { return zero }
+#let padded-gutters(it, ncols, available) = {
+  let count = calc.max(ncols - 1, 0)
   let gutter = it.at("column-gutter", default: ())
-  let gutters = if type(gutter) == array { gutter } else {
-    (gutter,) * calc.max(ncols - 1, 0)
-  }
-  let resolve-gutter(g) = {
+  let raw = if type(gutter) == array { gutter } else { (gutter,) * count }
+  let resolve(g) = {
     let value = fixed-track(g, available)
     if value == none { zero } else { value }
   }
-  let gutter-widths = gutters.slice(0, calc.min(gutters.len(), calc.max(ncols - 1, 0)))
-    .map(resolve-gutter)
-  let gutter-sum = gutter-widths.sum(default: zero)
-  let default-x = table-body-inset.x
-  let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else { 2 * default-x }
-  let col-min = (zero,) * ncols
-  let spanned = ()
-  let occupied = ()
-  let (row, col) = (0, 0)
-  for cell in table-cells(it.children) {
-    while (row, col) in occupied {
-      col += 1
-      if col >= ncols { col = 0; row += 1 }
-    }
-    let is-cell = cell.func() == table.cell
-    let x = if is-cell and cell.has("x") and cell.x != auto { cell.x } else { col }
-    let y = if is-cell and cell.has("y") and cell.y != auto { cell.y } else { row }
-    let cspan = if is-cell { calc.min(cell.at("colspan", default: 1), ncols - x) } else { 1 }
-    let rspan = if is-cell { cell.at("rowspan", default: 1) } else { 1 }
-    for dy in range(rspan) {
-      for dx in range(cspan) {
-        if dy > 0 or dx > 0 { occupied.push((y + dy, x + dx)) }
-      }
-    }
-    let body = if is-cell { cell.body } else { cell }
-    let cell-x = if is-cell and cell.has("inset") and cell.inset != auto {
-      horiz-inset(cell.inset, default-x)
-    } else { table-x }
-    let needed = min-inline-width(body) + cell-x
-    if cspan == 1 {
-      col-min.at(x) = calc.max(col-min.at(x), needed)
-    } else {
-      spanned.push((start: x, span: cspan, width: needed))
-    }
-    col = x + cspan
-    if col >= ncols { col = 0; row += 1 }
-  }
-  for entry in spanned {
-    let span-gutters = gutter-widths.slice(
-      entry.start, calc.min(entry.start + entry.span - 1, gutter-widths.len()),
-    ).sum(default: zero)
-    let current = range(entry.start, entry.start + entry.span).map(j => {
-      let fixed = fixed-track(columns.at(j), available)
-      if fixed != none { fixed } else { col-min.at(j) }
-    }).sum(default: zero) + span-gutters
-    if entry.width > current {
-      let extra = (entry.width - current) / entry.span
-      for j in range(entry.start, entry.start + entry.span) {
-        if fixed-track(columns.at(j), available) == none { col-min.at(j) += extra }
-      }
-    }
-  }
-  let (fixed-sum, auto-sum, fr-total) = (zero, zero, 0.0)
-  for (j, track) in columns.enumerate() {
+  let widths = raw.slice(0, calc.min(raw.len(), count)).map(resolve)
+  widths + (zero,) * calc.max(count - widths.len(), 0)
+}
+// Width needed by explicit fixed column tracks and gutters alone.
+#let fixed-width(it, available) = {
+  let columns = table-columns(it)
+  let gutters = padded-gutters(it, columns.len(), available)
+  let fixed = columns.map(track => {
+    let value = fixed-track(track, available)
+    if value == none { zero } else { value }
+  })
+  (fixed + gutters).sum(default: zero)
+}
+// Per-column track budgets used to insert soft breaks only into overflowing cell tokens.
+#let column-plan(it, available) = {
+  let columns = table-columns(it)
+  let ncols = columns.len()
+  let gutters = padded-gutters(it, ncols, available)
+  let gutter-sum = gutters.sum(default: zero)
+  let (fixed-sum, auto-count, fr-total) = (zero, 0, 0.0)
+  for track in columns {
     let fixed = fixed-track(track, available)
     if fixed != none {
       fixed-sum += fixed
     } else if type(track) == fraction {
       fr-total += track / 1fr
     } else {
-      auto-sum += col-min.at(j)
+      auto-count += 1
     }
   }
-  let fr-needed = zero
-  if fr-total > 0 {
-    for (j, track) in columns.enumerate() {
-      if type(track) == fraction and track > 0fr {
-        fr-needed = calc.max(fr-needed, col-min.at(j) * (fr-total / (track / 1fr)))
-      }
+  let rem = calc.max(zero, available - fixed-sum - gutter-sum)
+  let widths = columns.map(track => {
+    let fixed = fixed-track(track, available)
+    if fixed != none {
+      fixed
+    } else if type(track) == fraction and fr-total > 0 {
+      rem * (track / 1fr) / (fr-total + auto-count)
+    } else {
+      rem / calc.max(1, auto-count + if fr-total > 0 { 1 } else { 0 })
     }
-  }
-  calc.max(fixed-sum + gutter-sum, fixed-sum + gutter-sum + auto-sum + fr-needed)
+  })
+  let default-x = table-body-inset.x
+  let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else { 2 * default-x }
+  (ncols: ncols, widths: widths, gutters: gutters, table-x: table-x, default-x: default-x)
 }
 #let figure-style(o, body) = {
   let figure-numbering = n => numberer(o, n)
@@ -175,15 +130,30 @@
         ..children,
         table.hline(stroke: table-rule + monash-black),
       )<monash-three-line-table>]
-      // Normal wrappable cells wrap at the text width. Fixed widths or unbreakable
-      // tokens wider than the text column shrink the table to fit cleanly.
+      // Auto and fractional columns wrap unbreakable tokens inside each cell so
+      // multi-page tables paginate natively at full size. Only explicit fixed widths
+      // wider than the text column scale the whole table.
       layout(size => {
-        let needed = min-table-width(it, size.width)
-        let fitted = if size.width > zero and needed > size.width {
-          let wide = block(width: needed, styled)
-          let actual = calc.max(needed, measure(wide).width)
-          let ratio = size.width / actual * full
-          scale(x: ratio, y: ratio, reflow: true, wide)
+        let fitted = if size.width > zero and fixed-width(it, size.width) > size.width {
+          let ratio = size.width / measure(styled).width * full
+          scale(x: ratio, y: ratio, reflow: true, styled)
+        } else if size.width > zero {
+          let plan = column-plan(it, size.width)
+          show table.cell: cell => {
+            let start = calc.min(cell.x, plan.ncols - 1)
+            let end = calc.min(start + cell.colspan, plan.ncols)
+            let span-w = plan.widths.slice(start, end).sum(default: size.width)
+            let span-g = plan.gutters.slice(
+              start, calc.max(start, end - 1),
+            ).sum(default: zero)
+            let cell-x = if cell.has("inset") and cell.inset != auto {
+              horiz-inset(cell.inset, plan.default-x)
+            } else { plan.table-x }
+            let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
+            show regex("[^ \t\r\n]+"): tok => context break-long-token(tok, budget)
+            cell
+          }
+          styled
         } else { styled }
         align(center, fitted)
       })
@@ -214,13 +184,14 @@
     set align(center)
     let caption-size = scaled(o, caption-size)
     set text(size: caption-size, top-edge: body-top-edge, bottom-edge: body-bottom-edge)
-    if it.numbering != none {
-      let supplement = if it.supplement != none { [#it.supplement ] }
-      text(font: o.heading-font, size: caption-size, weight: "bold", fill: o.accent)[
-        #supplement#it.counter.display(it.numbering).]
-      [ ]
-    }
-    it.body
+    block(sticky: it.position == top, width: full, above: zero, below: zero)[
+      #if it.numbering != none {
+        let supplement = if it.supplement != none { [#it.supplement ] }
+        text(font: o.heading-font, size: caption-size, weight: "bold", fill: o.accent)[
+          #supplement#it.counter.display(it.numbering).]
+        [ ]
+      }#it.body
+    ]
   }
   // Native ref and outline entries evaluate contextual numbering where they appear.
   // Resolve both counters at the target, including references across chapters.

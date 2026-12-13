@@ -97,11 +97,13 @@
 #let code-inset = (x: 6pt, y: 7.5pt)
 #let code-number-gap = 12pt
 #let square-bullet-size = 3pt
-#let square-bullet-baseline = -0.22em
+#let bullet-center = .22em
+#let square-bullet-baseline = square-bullet-size / 2 - bullet-center
 #let hollow-bullet-stroke = .6pt
 #let dash-bullet-width = 4.5pt
 #let dash-bullet-height = hairline
-#let dash-bullet-baseline = -0.32em
+#let dash-bullet-baseline = dash-bullet-height / 2 - bullet-center
+#let min-cell-budget = 12pt
 #let cover-table-min-scale = .7
 #let footnote-rule-width = 90pt
 // Internal example/test geometry also uses these tokens.

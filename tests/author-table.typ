@@ -1,6 +1,8 @@
 // Report author tables and cover/header metadata omit empty or whitespace-only
-// Student ID and Contribution fields without leaving empty columns or stray separators.
+// fields (including styled whitespace, non-breaking spaces, and h-spacing) while
+// preserving visible childless containers such as a filled grid.
 #import "@preview/unofficial-monash-report:0.2.0": *
+#import "../src/options.typ": blank, present
 #let variant = sys.inputs.at("variant", default: "no-ids")
 #let groups = (
   no-ids: (
@@ -14,6 +16,11 @@
     (name: [\[Author 2\]], student-id: [ ], contribution: [#"  \n  "]),
     (name: [\[Author 3\]], student-id: text(fill: monash-black)[   ], contribution: none),
   ),
+  styled-blank: (
+    (name: [\[Author 1\]], student-id: strong[ ], contribution: [~]),
+    (name: [\[Author 2\]], student-id: emph[ ], contribution: h(1em)),
+    (name: [\[Author 3\]], student-id: [#h(2pt)~], contribution: strong[#emph[ ]]),
+  ),
   names-only: (
     (name: [\[Author 1\]]),
     (name: [\[Author 2\]], student-id: none, contribution: []),
@@ -25,6 +32,12 @@
     (name: [\[Author 4\]]),
   ),
 )
+#let red-swatch = grid(columns: (50pt,), rows: (20pt,), fill: red)
+#assert(blank(strong[ ]))
+#assert(blank(emph[ ]))
+#assert(blank([~]))
+#assert(blank(h(1em)))
+#assert(present(red-swatch))
 #show: body => {
   show regex(".+"): it => { metadata((printed: it.text)); it }
   if variant == "single-whitespace" {
@@ -40,13 +53,24 @@
       outline: false,
       body,
     )
+  } else if variant == "visible-container" {
+    report(
+      title: [Visible Container Metadata],
+      unit: "UNIT0000 · Example Unit",
+      author: red-swatch,
+      student-id: strong[ ],
+      supervisor: [~],
+      outline: false,
+      body,
+    )
   } else if variant == "assignment-whitespace" {
     assignment(
       title: [Assignment Metadata With Blank Fields],
       short-title: [Assignment Metadata],
       author: [\[Your Name\]],
-      student-id: "   ",
-      tutor: [ ],
+      student-id: strong[ ],
+      tutor: [~],
+      info: (emph[ ], h(1em)),
       unit: "UNIT0000 Example Unit",
       body,
     )
@@ -54,8 +78,8 @@
     assignment(
       title: [Assignment Running Head Guard],
       short-title: [Assignment Guard],
-      author: "   ",
-      student-id: " \t ",
+      author: emph[ ],
+      student-id: [~],
       unit: "UNIT0000 Example Unit",
       body,
     )
@@ -89,6 +113,10 @@
     assert(printed.contains("Author") and printed.contains("[Your Name]"))
     assert(not printed.contains("Student ID"), message: "blank Student ID row appeared")
     assert(not printed.contains("Supervisor"), message: "blank Supervisor row appeared")
+  } else if variant == "visible-container" {
+    assert(printed.contains("Author"), message: "visible grid author was wrongly dropped")
+    assert(not printed.contains("Student ID"), message: "styled blank Student ID appeared")
+    assert(not printed.contains("Supervisor"), message: "tilde blank Supervisor appeared")
   } else if variant == "assignment-whitespace" {
     assert(printed.contains("[Your Name]"))
     assert(not printed.contains("·"), message: "stray byline separator appeared")
@@ -105,7 +133,7 @@
       assert.eq(cols, 2, message: "expected 2 columns without Student ID")
       assert(not printed.contains("Student ID"), message: "empty Student ID column appeared")
       assert(printed.contains("Contribution"), message: "Contribution header missing")
-    } else if variant in ("names-only", "whitespace-all") {
+    } else if variant in ("names-only", "whitespace-all", "styled-blank") {
       assert.eq(cols, 1, message: "expected 1 column when optional fields are absent or blank")
       assert(not printed.contains("Student ID"), message: "empty Student ID column appeared")
       assert(not printed.contains("Contribution"), message: "empty Contribution column appeared")

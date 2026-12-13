@@ -1,5 +1,5 @@
-// Unordered bullet lists use distinct, x-height-aligned markers per nesting level
-// (filled square, hollow square, short dash) in both assignment and report modes.
+// Unordered bullet lists use distinct markers per nesting level (filled square,
+// hollow square, short dash), all vertically centred on the x-height midpoint.
 #import "@preview/unofficial-monash-report:0.2.0": *
 #import "../src/design.typ": square-bullet-size, square-bullet-baseline, hollow-bullet-stroke
 #import "../src/design.typ": dash-bullet-width, dash-bullet-height, dash-bullet-baseline
@@ -52,7 +52,7 @@
   }
 }
 #if mode == "report" [= Bullet List Alignment] else [
-  #question(marks: 4)[Verify nested bullet markers and baseline alignment across list layouts.]
+  #question(marks: 4)[Verify nested bullet markers and x-height midpoint alignment.]
 ]
 - #mark("single")Short single-line bullet item with inline code `marker` and $x^2 + y^2$.
 - #mark("wrap-start")Longer bullet item designed to wrap across at least two lines in the
@@ -86,25 +86,27 @@
   let bullets = query(metadata)
     .filter(m => type(m.value) == dictionary and "bullet" in m.value)
     .map(m => (kind: m.value.bullet, pos: m.location().position()))
+  let x-mid = 0.22 * text.size
   let checks = (
-    ("single", "filled", -square-bullet-size - 0.22 * text.size),
-    ("wrap-start", "filled", -square-bullet-size - 0.22 * text.size),
-    ("level-1", "filled", -square-bullet-size - 0.22 * text.size),
-    ("level-2", "hollow", -square-bullet-size - 0.22 * text.size),
-    ("level-3", "dash", -dash-bullet-height - 0.32 * text.size),
-    ("level-2-wrap", "hollow", -square-bullet-size - 0.22 * text.size),
+    ("single", "filled", square-bullet-size),
+    ("wrap-start", "filled", square-bullet-size),
+    ("level-1", "filled", square-bullet-size),
+    ("level-2", "hollow", square-bullet-size),
+    ("level-3", "dash", dash-bullet-height),
+    ("level-2-wrap", "hollow", square-bullet-size),
   )
   assert.eq(bullets.len(), checks.len(), message: "expected one rendered marker per item")
-  for (i, (name, kind, expected-dy)) in checks.enumerate() {
+  for (i, (name, kind, height)) in checks.enumerate() {
     let bullet = bullets.at(i)
     let line = at(name)
     assert.eq(bullet.kind, kind, message: name + " used wrong marker kind")
     assert.eq(bullet.pos.page, line.page, message: name + " bullet on wrong page")
     assert(bullet.pos.x < line.x, message: name + " bullet not left of text")
-    let dy = bullet.pos.y - line.y
+    // Box top sits at -(x-mid + height / 2), so box center sits exactly at -x-mid.
+    let center-dy = (bullet.pos.y + height / 2) - line.y
     assert(
-      calc.abs((dy - expected-dy).pt()) < 0.05,
-      message: name + " bullet y-offset mismatch: " + repr((dy, expected-dy)),
+      calc.abs((center-dy + x-mid).pt()) < 0.05,
+      message: name + " bullet center mismatch: " + repr((center-dy, -x-mid)),
     )
   }
   assert(at("wrap-end").y > at("wrap-start").y, message: "wrapped item stayed on one line")
