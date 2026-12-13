@@ -1,6 +1,5 @@
-#import "design.typ": zero, footnote-probe-width, footnote-probe-threshold
 #import "ast.typ": *
-#import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math
+#import "math-sanitize.typ": take-slot, map-seq, sanitize-leaf, sanitize-math, safe-live-context
 #let trim-pieces(items) = {
   let (a, b) = (0, items.len())
   while a < b and items.at(a) == [ ] { a += 1 }
@@ -65,95 +64,78 @@
   }
   slots.map(trim-pieces)
 }
-// Render a live context node in running furniture without letting hidden footnotes
-// enter document `query(footnote)` or inflate `counter(footnote)`.
-#let safe-live-context(node) = context {
-  let w1 = measure({ show footnote: box(width: footnote-probe-width); node }).width
-  let w0 = measure({ show footnote: none; node }).width
-  if w1 - w0 > footnote-probe-threshold {
-    let sz = measure({ show footnote: none; node })
-    if sz.width > zero and sz.height > zero {
-      let (f, s, c, te, be) = (text.font, text.size, text.fill, text.top-edge, text.bottom-edge)
-      box(
-        width: sz.width, height: sz.height,
-        fill: tiling(size: (sz.width, sz.height), relative: "self", {
-          set text(font: f, size: s, fill: c, top-edge: te, bottom-edge: be)
-          show footnote: none
-          node
-        }),
-      )
-    }
-  } else { node }
-}
-#let sanitize-node(node, slots, idx, keep-ctx) = if type(node) != content or node == [] {
-  (node, idx)
-} else if node.func() in stateful-funcs {
-  ([], idx)
-} else if node.func() == context-func {
-  if keep-ctx { (safe-live-context(node), idx) } else { take-slot(slots, idx) }
-} else if node.func() == sequence-func {
-  let step(n, s, i) = sanitize-node(n, s, i, keep-ctx)
-  let (items, next) = map-seq(node.children, step, slots, idx)
-  (items.join(), next)
-} else if node.func() == styled-func {
-  if node.has("label") or has-unsafe(node.child) {
-    sanitize-node(node.child, slots, idx, keep-ctx)
-  } else { (node, idx) }
-} else if sanitize-leaf(node) != none {
-  (sanitize-leaf(node), idx)
-} else if node.func() in (ref, cite) {
-  if not node.has("label") and not has-unsafe(node) {
+#let sanitize-node(node, slots, idx, keep-ctx, wrap: x => x) = {
+  if type(node) != content or node == [] {
     (node, idx)
-  } else {
-    let fields = node.fields()
-    let primary = fields.remove(if node.func() == ref { "target" } else { "key" })
-    let _ = fields.remove("label", default: none)
-    let cur = idx
-    if "supplement" in fields and type(fields.supplement) == content {
-      let (clean, next) = sanitize-node(fields.supplement, slots, cur, keep-ctx)
-      fields.supplement = clean
-      cur = next
+  } else if node.func() in stateful-funcs {
+    ([], idx)
+  } else if node.func() == context-func {
+    if keep-ctx { (safe-live-context(node, wrap: wrap), idx) } else { take-slot(slots, idx) }
+  } else if node.func() == sequence-func {
+    let step(n, s, i) = sanitize-node(n, s, i, keep-ctx, wrap: wrap)
+    let (items, next) = map-seq(node.children, step, slots, idx)
+    (items.join(), next)
+  } else if node.func() == styled-func {
+    if node.has("label") or has-unsafe(node.child) {
+      sanitize-node(node.child, slots, idx, keep-ctx, wrap: wrap)
+    } else { (node, idx) }
+  } else if sanitize-leaf(node) != none {
+    (sanitize-leaf(node), idx)
+  } else if node.func() in (ref, cite) {
+    if not node.has("label") and not has-unsafe(node) {
+      (node, idx)
+    } else {
+      let fields = node.fields()
+      let primary = fields.remove(if node.func() == ref { "target" } else { "key" })
+      let _ = fields.remove("label", default: none)
+      let cur = idx
+      if "supplement" in fields and type(fields.supplement) == content {
+        let (clean, next) = sanitize-node(fields.supplement, slots, cur, keep-ctx, wrap: wrap)
+        fields.supplement = clean
+        cur = next
+      }
+      ((node.func())(primary, ..fields), cur)
     }
-    ((node.func())(primary, ..fields), cur)
-  }
-} else if node.func() in inline-wrappers {
-  let fn = node.func()
-  let fields = node.fields()
-  let inner = fields.remove("body")
-  let _ = fields.remove("label", default: none)
-  let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx)
-  (fn(..fields, clean), next)
-} else if node.func() == link {
-  let (clean, next) = sanitize-node(node.body, slots, idx, keep-ctx)
-  (link(node.dest, clean), next)
-} else if node.func() == math.equation {
-  let is-block = node.at("block", default: false)
-  if not has-unsafe(node) and not is-block {
-    (node, idx)
-  } else {
+  } else if node.func() in inline-wrappers {
+    let fn = node.func()
     let fields = node.fields()
     let inner = fields.remove("body")
     let _ = fields.remove("label", default: none)
-    fields.block = false
-    fields.numbering = none
-    let (clean, next) = sanitize-math(inner, slots, idx, keep-ctx: keep-ctx)
-    (math.equation(..fields, clean), next)
-  }
-} else if node.func() == box {
-  let inner = node.at("body", default: none)
-  if not has-unsafe(node) {
-    (node, idx)
+    let inner-wrap = x => wrap(fn(..fields, x))
+    let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx, wrap: inner-wrap)
+    (fn(..fields, clean), next)
+  } else if node.func() == link {
+    let (clean, next) = sanitize-node(node.body, slots, idx, keep-ctx, wrap: wrap)
+    (link(node.dest, clean), next)
+  } else if node.func() == math.equation {
+    let is-block = node.at("block", default: false)
+    if not has-unsafe(node) and not is-block {
+      (node, idx)
+    } else {
+      let fields = node.fields()
+      let inner = fields.remove("body")
+      let _ = fields.remove("label", default: none)
+      fields.block = false
+      fields.numbering = none
+      let (clean, next) = sanitize-math(inner, slots, idx, keep-ctx: keep-ctx)
+      (math.equation(..fields, clean), next)
+    }
+  } else if node.func() == box {
+    let inner = node.at("body", default: none)
+    if not has-unsafe(node) {
+      (node, idx)
+    } else {
+      let fields = node.fields()
+      let _ = fields.remove("body", default: none)
+      let _ = fields.remove("label", default: none)
+      let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx, wrap: wrap)
+      (box(..fields, clean), next)
+    }
+  } else if node.has("body") {
+    sanitize-node(node.body, slots, idx, keep-ctx, wrap: wrap)
   } else {
-    let fields = node.fields()
-    let _ = fields.remove("body", default: none)
-    let _ = fields.remove("label", default: none)
-    let (clean, next) = sanitize-node(inner, slots, idx, keep-ctx)
-    (box(..fields, clean), next)
+    ([], idx)
   }
-} else if node.has("body") {
-  sanitize-node(node.body, slots, idx, keep-ctx)
-} else {
-  ([], idx)
 }
 // Strip footnotes, labels, context closures, and state updates before measuring
 // or rendering headings and metadata in running heads and contents entries.
@@ -235,6 +217,14 @@
   show math.overbrace: cap-math
   show math.underbracket: cap-math
   show math.overbracket: cap-math
+  show math.underparen: cap-math
+  show math.overparen: cap-math
+  show math.undershell: cap-math
+  show math.overshell: cap-math
+  show math.limits: cap-math
+  show math.scripts: cap-math
+  show math.mid: cap-math
+  show math.stretch: cap-math
   show math.op: cap-math
   show math.class: cap-math
   show smartquote: q => {

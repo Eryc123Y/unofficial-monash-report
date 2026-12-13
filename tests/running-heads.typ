@@ -77,6 +77,9 @@ Nested contextual term inside contextual math.
 = Expression $a + #context math.frac([1], [2])$ <ctx-frac-head>
 Contextual fraction preserves stacked math structure in contents and headers.
 #pagebreak()
+= Under $x + #context math.underparen([abc])$ <ctx-under-head>
+Contextual underparen stays attached in contents and headers.
+#pagebreak()
 = Result #context [$ a = 1 $] <ctx-eqblock>
 Contextual display equation renders inline and unnumbered in contents and headers.
 $ b = 2 $ <fn-sup-eq>
@@ -150,6 +153,8 @@ Function supplement ref: #ref(<fn-sup-eq>, supplement: target => [Eq.]).
   assert(repr(nm).contains("[2]"), message: "nested contextual math dropped term: " + repr(nm))
   let cf = read-ctx(locate(<ctx-frac-head>)).first()
   assert(repr(cf).contains("frac("), message: "contextual fraction flattened: " + repr(cf))
+  let cu = read-ctx(locate(<ctx-under-head>)).first()
+  assert(repr(cu).contains("underparen("), message: "contextual underparen lost: " + repr(cu))
   assert.eq(
     counter(math.equation).at(locate(<fn-sup-eq>)).first(), 2,
     message: "contextual display equation incremented equation counter in header or contents",

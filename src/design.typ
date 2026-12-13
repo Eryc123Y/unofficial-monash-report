@@ -222,6 +222,7 @@
 #let proof-equation-gap = 3.75pt
 // Between a closing display equation (and its number) and the end-of-proof square.
 #let qed-gap = 6pt
-// Probe widths used inside `measure()` to detect footnotes hidden in opaque contexts.
-#let footnote-probe-width = 10000pt
+// Probe dimensions and tiling pad for isolating footnotes hidden in opaque contexts.
+#let footnote-probe-height = 10000pt
 #let footnote-probe-threshold = 5000pt
+#let tiling-pad = 4pt

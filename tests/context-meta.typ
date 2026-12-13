@@ -9,11 +9,18 @@
   [Series $x + #context [1]$]
 } else if variant == "fn-short" {
   [Lab #context [Year#footnote[HiddenNote]]]
+} else if variant == "boxed-fn" {
+  [Lab #context [#box(width: 70pt)[Study#footnote[HiddenNote]]]]
+} else if variant == "math-fn" {
+  [Series $x + #context [1#footnote[Hidden]]$]
+} else if variant == "bold-fn" {
+  [Lab *#context [Typography#footnote[HiddenNote]]*]
 } else if mode == "report" {
   [Week #context counter(page).display()#footnote[HiddenNote]]
 } else {
   [Week #context counter(page).display()]
 }
+#let has-body-notes = variant in ("fn-short", "boxed-fn", "math-fn", "bold-fn")
 #show: if mode == "report" {
   report.with(title: [Context Metadata], short-title: short-val, outline: true)
 } else {
@@ -23,15 +30,15 @@
   )
 }
 #heading(level: 1)[#context [Alpha Beta] #context [Gamma Delta]] <two-ctx>
-Body text on page 1.#if variant == "fn-short" { footnote[BodyNote] }
+Body text on page 1.#if has-body-notes { footnote[BodyNote] }
 #pagebreak()
-End text on page 2.#if variant == "fn-short" { footnote[EndNote] }
+End text on page 2.#if has-body-notes { footnote[EndNote] }
 #context {
   assert.eq(
     read-ctx(locate(<two-ctx>)), ([Alpha Beta], [Gamma Delta]),
     message: "two context blocks in one heading were not captured separately",
   )
-  let expected-notes = if variant == "fn-short" { 2 } else { 0 }
+  let expected-notes = if has-body-notes { 2 } else { 0 }
   assert.eq(
     query(footnote).len(), expected-notes,
     message: "short-title footnote leaked into query(footnote)",

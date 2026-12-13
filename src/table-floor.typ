@@ -40,6 +40,30 @@
 #let measure-container(node) = {
   measure({ show text: widest-word; show footnote: none; node }).width
 }
+// True if `node` contains a non-zero structural container (ignoring 0pt label probes).
+#let has-container(node) = if type(node) != content or node == [] {
+  false
+} else if node.func() in safe-leaves or node.func() in stateful-funcs or (
+  node.func() in text-leaves
+) {
+  false
+} else if node.func() == sequence-func {
+  node.children.any(has-container)
+} else if node.func() == styled-func {
+  has-container(node.child)
+} else if node.func() in (pad, block, rect) {
+  let explicit = if node.has("width") { abs-length(node.width) } else { none }
+  if explicit != none {
+    explicit > zero
+  } else if node.has("body") { has-container(node.body) } else { false }
+} else if node.func() == box {
+  let explicit = if node.has("width") { abs-length(node.width) } else { none }
+  if explicit != none and explicit <= zero { false } else { true }
+} else if node.func() in inline-wrappers or node.func() in (link, align, move) {
+  has-container(node.body)
+} else {
+  true
+}
 // Unbreakable minimum horizontal extent of structural containers, boxes, grids,
 // stacks, and opaque graphics, while leaving plain wrappable text at zero.
 #let min-fixed-width(node) = if type(node) != content or node == [] {
@@ -51,7 +75,7 @@
 } else if node.func() == sequence-func {
   node.children.map(min-fixed-width).fold(zero, calc.max)
 } else if node.func() == styled-func {
-  min-fixed-width(node.child)
+  if has-container(node.child) { measure-container(node) } else { zero }
 } else if node.func() == pad {
   let left = if node.has("left") { rel-inset(node.left) } else { zero }
   let right = if node.has("right") { rel-inset(node.right) } else { zero }
@@ -70,7 +94,7 @@
 } else if node.func() == box {
   let explicit = if node.has("width") { abs-length(node.width) } else { none }
   if explicit != none {
-    explicit
+    if explicit <= zero { zero } else { explicit }
   } else if node.has("width") and type(node.width) in (ratio, relative) {
     zero
   } else { measure-container(node) }

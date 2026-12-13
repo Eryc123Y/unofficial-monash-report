@@ -1,4 +1,43 @@
+#import "design.typ": zero, footnote-probe-height, footnote-probe-threshold, tiling-pad
 #import "ast.typ": *
+// Render a live context node in running furniture (including inside math) without
+// letting hidden footnotes enter `query(footnote)` or inflate `counter(footnote)`.
+#let safe-live-context(node, wrap: x => x) = context {
+  let probe = {
+    show box: set box(width: auto, height: auto)
+    show block: set block(width: auto, height: auto)
+    show rect: set rect(width: auto, height: auto)
+    show footnote: box(width: zero, height: footnote-probe-height)[]
+    node
+  }
+  let h1 = measure(probe).height
+  let body = { show footnote: none; node }
+  let sz = measure(body)
+  if h1 - sz.height > footnote-probe-threshold {
+    let above = measure({ set text(top-edge: "ascender", bottom-edge: "baseline"); body })
+    let full-sz = measure({ set text(top-edge: "ascender", bottom-edge: "descender"); body })
+    if full-sz.width > zero and full-sz.height > zero {
+      let (f, s, c, w, st) = (text.font, text.size, text.fill, text.weight, text.style)
+      let (tr, sp, sr) = (text.tracking, text.spacing, text.stretch)
+      let tile-w = full-sz.width + tiling-pad
+      let tile-h = full-sz.height + tiling-pad
+      box(
+        width: full-sz.width, height: sz.height,
+        place(top + left, dy: sz.height - above.height, box(
+          width: full-sz.width, height: full-sz.height,
+          fill: tiling(size: (tile-w, tile-h), relative: "self", {
+            set text(
+              font: f, size: s, fill: c, weight: w, style: st, tracking: tr, spacing: sp,
+              stretch: sr, top-edge: "ascender", bottom-edge: "descender",
+            )
+            show footnote: none
+            wrap(node)
+          }),
+        )),
+      )
+    }
+  } else { node }
+}
 #let math-body-funcs = (
   math.lr, math.underline, math.overline, math.cancel,
   math.limits, math.scripts, math.mid, math.stretch,
@@ -49,7 +88,7 @@
   } else if node.func() in stateful-funcs {
     ([], idx)
   } else if node.func() == context-func {
-    if keep-ctx { (node, idx) } else { take-slot(slots, idx) }
+    if keep-ctx { (safe-live-context(node), idx) } else { take-slot(slots, idx) }
   } else if node.func() == sequence-func {
     let (items, next) = map-seq(node.children, rec, slots, idx)
     (items.join(), next)

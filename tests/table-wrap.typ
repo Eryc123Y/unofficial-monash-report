@@ -80,6 +80,12 @@
   [#box(inset: 30pt)[#mark("inset-inner")#box(width: 270pt, height: 30pt, stroke: 0.5pt)[END]]],
   [#mark("inset-col2")#lorem(40)],
 )
+// Styled font-relative em box inside an auto column resolves at its styled size.
+#table(
+  columns: (auto, 1fr), align: left,
+  [#text(size: 20pt)[#box(width: 15em, height: 30pt, stroke: 0.5pt)[#mark("em-box-start")END]]],
+  [#mark("em-box-col2")#lorem(30)],
+)
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -231,6 +237,10 @@
   assert(
     at("inset-col2").x >= at("inset-inner").x + 300pt,
     message: "auto column ignored outer box inset around inner 270pt box",
+  )
+  assert(
+    at("em-box-col2").x >= at("em-box-start").x + 300pt,
+    message: "styled 20pt 15em box resolved at outer font size",
   )
   assert(
     at("grid-col2").x >= at("grid-start").x + 300pt,
