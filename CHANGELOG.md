@@ -2,6 +2,26 @@
 
 ## 0.2.0
 
+- Scale down tables whose `auto` or `fr` columns contain an unbreakable token
+  wider than the text column, without shrinking normal wrapping tables.
+- Match the cover author table's default size to the 12pt cover fields, and
+  compact long author tables to fit on the cover page when readable before
+  falling back to a second page.
+- Place the end-of-proof square to the left of a closing numbered equation's
+  number (keeping the equation number flush right with all other equations),
+  or on the following line if the equation is too wide.
+- Preserve inline formatting, maths and the 12pt chapter-number gap when
+  truncating overlong running heads; handle maths operators safely when
+  deriving automatic short titles.
+- Detect outline titles directly via an outline show rule so
+  `outline(title: none)` followed by an `outlined: false` heading never hides
+  that heading from the running head, and only outline titles receive extra
+  spacing below (`contents-heading-extra`).
+- Add a distinct level-3 enumeration style `(1)` after `(a)` and `(i)`, and
+  distinct nested bullet markers (filled square, hollow square, short dash).
+- Document table column `align:` overrides for text columns, and deduplicate
+  internal grey colour tokens while retaining `monash-grey-dark` and
+  `monash-grey-soft` as backwards-compatible public aliases.
 - Centre list markers on the first line of each item.
 - Hide the Student ID and Contribution columns of the author table when no
   author has a value for them.

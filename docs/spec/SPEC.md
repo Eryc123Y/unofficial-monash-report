@@ -136,8 +136,8 @@ wrongly typed arguments fail with a clear `panic` message that names the argumen
   It steps a counter; `number` overrides it. With no body it prints the heading
   only. It is referenceable (`@q-label` uses the configured label, for example "Problem 2").
 - Parts of an answer are an ordinary Typst enum. Inside a document from this
-  package the first enum level is numbered `(a)`, `(b)` and the second `(i)`,
-  `(ii)`.
+  package the first enum level is numbered `(a)`, `(b)`, the second `(i)`,
+  `(ii)`, and the third `(1)`, `(2)`.
 - `theorem`, `lemma`, `proposition`, `corollary`, `definition`, `example`,
   `remark`: each takes an optional positional title and a body. They share one
   counter. They are referenceable.
@@ -187,10 +187,10 @@ assert rendered output and positions rather than merely exercise compilation.
 |---|---|---|
 | `monash-blue` | `#006DAE` | titles, numbers, labels, links, cover band, code keywords |
 | `monash-black` | `#000000` | body text, table rules |
-| `monash-grey-dark` | `#5A5A5A` | secondary text (marks, byline) |
-| `monash-grey` | `#5A5A5A` | running head and footer text, line numbers |
+| `monash-grey-dark` | `#5A5A5A` | compatibility alias of `monash-grey` |
+| `monash-grey` | `#5A5A5A` | secondary text (marks, byline), running head and footer text, line numbers |
 | `monash-grey-mid` | `#969696` | hairlines |
-| `monash-grey-soft` | `#E6E6E6` | reserved |
+| `monash-grey-soft` | `#E6E6E6` | compatibility alias of `monash-grey-light` |
 | `monash-grey-light` | `#E6E6E6` | question box fill |
 
 `accent` replaces `monash-blue` everywhere. No other colours.
@@ -282,13 +282,17 @@ and the row keeps its height only if `unit` or `semester` is set.
   proposition and corollary; upright for definition, example and remark.
   Proof begins with italic "Proof."
 - Tables: three-line style by default (1.1pt top and bottom rules, 0.75pt rule
-  under the header, no vertical rules), caption above, centred.
+  under the header, no vertical rules), caption above, centred. The first column
+  is left-aligned and later columns are right-aligned by default for numeric
+  data; users can override alignment with `align:` or `#set table(align: ...)`.
 - Figures: centred, caption below, centred.
 - Code blocks: 0.75pt black rules above and below, right-aligned grey line
   numbers, no fill; syntax highlighting restricted to blue keywords and grey
   comments. Caption below, labelled "Listing". Inline code has no decoration.
 - Display equations: centred, number right-aligned in parentheses.
-- Lists: bullets are small filled squares.
+- Lists: nested bullets use a filled square at level 1, a hollow square at
+  level 2, and a short horizontal dash at level 3 (cycling thereafter), all
+  centred on the first line's x-height.
 - Links and references are blue, not underlined.
 
 ### 4.8 The notch

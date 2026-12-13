@@ -224,7 +224,8 @@ Your group's report.
 
 `question` prints "Question N", the marks on the right, and the statement in a
 grey box. Numbering is automatic. Write your answer after it; a numbered list
-gives parts `(a)`, `(b)`, and a nested list gives `(i)`, `(ii)`.
+gives parts `(a)`, `(b)`, a second level gives `(i)`, `(ii)`, and a third gives
+`(1)`, `(2)`.
 
 ```typst
 #import "@preview/unofficial-monash-report:0.2.0": *
@@ -272,8 +273,11 @@ By @lem-square the sum of squares is non-negative.
 
 Use Typst's own `figure`, `table`, code blocks and display equations; the
 template styles and numbers them. Tables get three horizontal rules with the
-caption above. Code blocks get line numbers. To caption and reference a code
-listing, wrap it in `figure`.
+caption above. By default the first column is left-aligned and later columns are
+right-aligned for numeric data; pass `align: left` or a per-column array such as
+`align: (left, left, right)` (or `#set table(align: left)`) for text columns.
+Code blocks get line numbers. To caption and reference a code listing, wrap it
+in `figure`.
 
 ````typst
 #import "@preview/unofficial-monash-report:0.2.0": *
@@ -380,8 +384,9 @@ typeface and does not reproduce the brand guidelines.
 `assignment`, `report`, `question`, `appendix`, `proof`, the seven theorem
 environments (`theorem`, `lemma`, `proposition`, `corollary`, `definition`,
 `example`, `remark`), `monash-fonts`, and the colours `monash-blue`,
-`monash-black`, `monash-grey-dark`, `monash-grey`, `monash-grey-mid`,
-`monash-grey-soft` and `monash-grey-light`.
+`monash-black`, `monash-grey`, `monash-grey-mid`, `monash-grey-light`, and the
+compatibility aliases `monash-grey-dark` (same as `monash-grey`) and
+`monash-grey-soft` (same as `monash-grey-light`).
 
 ## Development
 
