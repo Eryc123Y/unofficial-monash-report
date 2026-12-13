@@ -2,7 +2,7 @@
 #import "question.typ": show-question
 #import "theorems.typ": show-statement, chapter-prefixed
 #import "inline.typ": soft-break-text, has-joined-overflow
-#import "tables.typ": table-columns, horiz-inset, padded-gutters, resolve-mixed-columns
+#import "tables.typ": table-columns, cell-horiz-inset, padded-gutters, resolve-mixed-columns
 #import "tables.typ": fixed-width, column-plan
 #let numberer(o, n) = context {
   if o.mode == "report" { chapter-prefixed(n, here()) } else { str(n) }
@@ -69,11 +69,13 @@
           let cols = table-columns(it)
           let gutters = padded-gutters(it, cols.len(), size.width)
           let default-x = table-body-inset.x
-          let table-x = if it.has("inset") { horiz-inset(it.inset, default-x) } else {
-            2 * default-x
-          }
-          let mixed = resolve-mixed-columns(it, cols, gutters, table-x, default-x, size.width)
-          let plan = column-plan(mixed.columns, mixed.nat, gutters, table-x, default-x, size.width)
+          let table-inset = it.at("inset", default: auto)
+          let mixed = resolve-mixed-columns(
+            it, cols, gutters, table-inset, default-x, size.width,
+          )
+          let plan = column-plan(
+            mixed.columns, mixed.nat, gutters, table-inset, default-x, size.width,
+          )
           let styled = make-table(
             if mixed.columns != cols { (columns: mixed.columns) } else { (:) },
           )
@@ -84,9 +86,10 @@
             let span-g = plan.gutters.slice(
               start, calc.max(start, end - 1),
             ).sum(default: zero)
-            let cell-x = if cell.has("inset") and cell.inset != auto {
-              horiz-inset(cell.inset, plan.default-x)
-            } else { plan.table-x }
+            let cell-inset = if cell.has("inset") { cell.inset } else { auto }
+            let cell-x = cell-horiz-inset(
+              plan.table-inset, cell-inset, cell.x, cell.y, plan.default-x, size.width,
+            )
             let budget = calc.max(min-cell-budget, span-w + span-g - cell-x)
             let join-break = has-joined-overflow(cell.body, budget)
             show text: it => if it.has("label") and it.label == <monash-soft-broken> {

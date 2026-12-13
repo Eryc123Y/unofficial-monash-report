@@ -26,8 +26,53 @@
     }
   }
 }
+#let has-ratio(v) = if type(v) == ratio {
+  v != 0 * full
+} else if type(v) == relative {
+  v.ratio != 0 * full
+} else if type(v) == dictionary {
+  v.values().any(has-ratio)
+} else { false }
+#let strip-ratio(v) = if type(v) == ratio {
+  zero
+} else if type(v) == relative {
+  v.length
+} else if type(v) == dictionary {
+  let out = (:)
+  for (k, val) in v { out.insert(k, strip-ratio(val)) }
+  out
+} else { v }
+#let safe-inset(fn) = it => if it.has("inset") and has-ratio(it.inset) {
+  let f = it.fields()
+  let b = f.remove("body", default: none)
+  let _ = f.remove("label", default: none)
+  f.inset = strip-ratio(f.inset)
+  if b != none { fn(..f, b) } else { fn(..f) }
+} else { it }
+#let safe-pad(it) = {
+  let f = it.fields()
+  if f.values().any(has-ratio) {
+    let b = f.remove("body")
+    let _ = f.remove("label", default: none)
+    for k in ("left", "right", "top", "bottom", "x", "y", "rest") {
+      if k in f { f.insert(k, strip-ratio(f.at(k))) }
+    }
+    pad(..f, b)
+  } else { it }
+}
+// Measure without triggering Typst's unbounded-ratio panic on 50% relative insets/pads.
+#let safe-measure(body) = measure({
+  show block: safe-inset(block)
+  show rect: safe-inset(rect)
+  show box: safe-inset(box)
+  show square: safe-inset(square)
+  show circle: safe-inset(circle)
+  show ellipse: safe-inset(ellipse)
+  show pad: safe-pad
+  body
+})
 #let measure-container(node) = {
-  measure({
+  safe-measure({
     show space-func: linebreak()
     show text: widest-word
     show footnote: none
@@ -120,7 +165,7 @@
     let fields = node.fields()
     let _ = fields.remove("body", default: none)
     let _ = fields.remove("label", default: none)
-    measure(wrap(pad(..fields, box(width: inner)))).width
+    safe-measure(wrap(pad(..fields, box(width: inner)))).width
   } else { zero }
 } else if node.func() in (block, rect, box) and node.has("width") and (
   type(node.width) in (ratio, relative) and abs-length(node.width) == none
@@ -136,7 +181,7 @@
     let _ = fields.remove("label", default: none)
     let _ = fields.remove("width", default: none)
     let _ = fields.remove("height", default: none)
-    measure(wrap((node.func())(..fields, width: auto, box(width: inner)))).width
+    safe-measure(wrap((node.func())(..fields, width: auto, box(width: inner)))).width
   } else { zero }
 } else {
   measure-container(wrap(node))

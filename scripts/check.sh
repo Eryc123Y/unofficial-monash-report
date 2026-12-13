@@ -90,7 +90,8 @@ done
 compile tests/fonts.typ build/fonts-custom.pdf --input variant=custom
 for variant in math-short fn-short boxed-fn height-fn fixed-fn math-fn \
   pow-fn frac-fn sup-fn sub-fn bold-fn rich-fn ital-fn grid-fn table-fn \
-  stack-fn box-fn block-fn grid-rows-fn grid-fixed-row-fn stack-ttb-fn par-fn; do
+  stack-fn box-fn block-fn grid-rows-fn grid-fixed-row-fn stack-ttb-fn par-fn \
+  grid-hdr grid-hdr-fn grid-ftr-fn tbl-hdr tbl-hdr-fn tbl-ftr-fn; do
   compile tests/context-meta.typ "build/context-meta-$variant.pdf" \
     --input mode=report --input "variant=$variant"
 done

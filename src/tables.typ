@@ -1,5 +1,5 @@
 #import "design.typ": zero, table-body-inset, min-cell-budget
-#import "table-floor.typ": min-fixed-width
+#import "table-floor.typ": min-fixed-width, safe-measure
 #let table-columns(it) = if type(it.columns) == int {
   (auto,) * calc.max(it.columns, 1)
 } else if type(it.columns) == array {
@@ -12,16 +12,45 @@
 } else if type(track) == relative {
   track.ratio * available + track.length.to-absolute()
 } else { none }
-#let horiz-inset(inset, default-x) = if type(inset) == length {
-  2 * inset.to-absolute()
-} else if type(inset) == dictionary {
-  let fallback = inset.at("x", default: inset.at("rest", default: default-x))
-  let left = inset.at("left", default: fallback)
-  let right = inset.at("right", default: fallback)
-  (if type(left) == length { left.to-absolute() } else { default-x }) + (
-    if type(right) == length { right.to-absolute() } else { default-x }
-  )
-} else { 2 * default-x }
+#let inset-side(v, fallback, available) = if v == auto {
+  fallback
+} else if v == none {
+  zero
+} else if type(v) == length {
+  v.to-absolute()
+} else if type(v) == ratio {
+  v * available
+} else if type(v) == relative {
+  v.ratio * available + v.length.to-absolute()
+} else { fallback }
+#let inset-sides(spec, base-l, base-r, available) = if spec == auto {
+  (base-l, base-r)
+} else if spec == none {
+  (zero, zero)
+} else if type(spec) in (length, ratio, relative) {
+  let side = inset-side(spec, base-l, available)
+  (side, side)
+} else if type(spec) == dictionary {
+  let fb-l = if "x" in spec { inset-side(spec.x, base-l, available) } else if "rest" in spec {
+    inset-side(spec.rest, base-l, available)
+  } else { base-l }
+  let fb-r = if "x" in spec { inset-side(spec.x, base-r, available) } else if "rest" in spec {
+    inset-side(spec.rest, base-r, available)
+  } else { base-r }
+  let l = if "left" in spec { inset-side(spec.left, fb-l, available) } else { fb-l }
+  let r = if "right" in spec { inset-side(spec.right, fb-r, available) } else { fb-r }
+  (l, r)
+} else { (base-l, base-r) }
+#let cell-horiz-inset(table-inset, cell-inset, x, y, default-x, available) = {
+  let spec = if type(table-inset) == function {
+    table-inset(x, y)
+  } else if type(table-inset) == array and table-inset.len() > 0 {
+    table-inset.at(calc.rem(x, table-inset.len()))
+  } else { table-inset }
+  let (tl, tr) = inset-sides(spec, default-x, default-x, available)
+  let (cl, cr) = inset-sides(cell-inset, tl, tr, available)
+  cl + cr
+}
 // Typst repeats the last supplied gutter for remaining gaps; empty defaults to zero.
 #let padded-gutters(it, ncols, available) = {
   let count = calc.max(ncols - 1, 0)
@@ -48,7 +77,7 @@
 }
 // Cap overflowing `auto` tracks in mixed `auto`+`fr` tables (including multi-column
 // auto and fr spans) and return resolved tracks plus measured column widths.
-#let resolve-mixed-columns(it, columns, gutters, table-x, default-x, available) = {
+#let resolve-mixed-columns(it, columns, gutters, table-inset, default-x, available) = {
   let ncols = columns.len()
   let (fixed-sum, auto-count, fr-count, fr-total) = (zero, 0, 0, 0.0)
   for track in columns {
@@ -83,12 +112,11 @@
       }
     }
     let body = if is-cell { cell.body } else { cell }
-    let cell-x = if is-cell and cell.has("inset") and cell.inset != auto {
-      horiz-inset(cell.inset, default-x)
-    } else { table-x }
+    let cell-inset = if is-cell and cell.has("inset") { cell.inset } else { auto }
+    let cell-x = cell-horiz-inset(table-inset, cell-inset, x, y, default-x, available)
     let floor-w = min-fixed-width(body)
     let w = calc.max(
-      measure({ show footnote: none; body }).width, floor-w,
+      safe-measure({ show footnote: none; body }).width, floor-w,
     ) + cell-x
     if cspan == 1 {
       nat.at(x) = calc.max(nat.at(x), w)
@@ -171,7 +199,7 @@
 }
 // Per-column track budgets, allocating fr tracks strictly proportionally (fr / fr-total)
 // after subtracting fixed tracks, gutters, and any remaining auto columns.
-#let column-plan(columns, nat, gutters, table-x, default-x, available) = {
+#let column-plan(columns, nat, gutters, table-inset, default-x, available) = {
   let ncols = columns.len()
   let gutter-sum = gutters.sum(default: zero)
   let (fixed-sum, auto-count, fr-total) = (zero, 0, 0.0)
@@ -206,5 +234,5 @@
       rem / calc.max(1, auto-count)
     }
   })
-  (ncols: ncols, widths: widths, gutters: gutters, table-x: table-x, default-x: default-x)
+  (ncols: ncols, widths: widths, gutters: gutters, table-inset: table-inset, default-x: default-x)
 }

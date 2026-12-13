@@ -145,6 +145,31 @@
   [#mark("adjblk-box")#box(width: 200pt, height: 15pt, stroke: 0.5pt)[BOX]],
   [#mark("adjblk-ok")OK],
 )
+// Table inset dictionaries (relative lengths), partial cell overrides, and callbacks.
+#table(
+  columns: (auto, 1fr), align: left, inset: (x: 35pt),
+  table.cell(inset: (y: 2pt))[
+    #box(width: 260pt, height: 36pt, stroke: 0.5pt)[#mark("tinh-x")S] Text
+  ],
+  table.cell(inset: zero)[#mark("tinh-c2")#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: (x, y) => (x: 35pt),
+  table.cell(inset: (y: 2pt))[
+    #box(width: 260pt, height: 36pt, stroke: 0.5pt)[#mark("tcb-x")S] Text
+  ],
+  table.cell(inset: zero)[#mark("tcb-c2")#lorem(20)],
+)
+#table(
+  columns: (auto, 1fr), align: left, inset: (x: 35pt),
+  table.cell[#box(width: 260pt, height: 36pt, stroke: 0.5pt)[#mark("tdef-x")S] Text],
+  table.cell(inset: zero)[#mark("tdef-c2")#lorem(20)],
+)
+// Relative 50% inset/pad inside (auto, 1fr) tables never panics unbounded measurement.
+#table(columns: (auto, 1fr), align: left, block(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
+#table(columns: (auto, 1fr), align: left, rect(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
+#table(columns: (auto, 1fr), align: left, pad(x: 50%, box(width: 150pt)[X]), [#lorem(20)])
+#table(columns: (auto, 1fr), align: left, box(inset: 50%, box(width: 150pt)[X]), [#lorem(20)])
 // Fixed-width grids (including auto text tracks and explicit cell coordinates) and
 // horizontal stacks with explicit spacers never cap auto columns below their width.
 #table(
@@ -330,6 +355,12 @@
       at(prefix + "-ok").x >= at(prefix + "-box").x + 200pt - 0.5pt
         and at(prefix + "-box").x + 200pt <= right-edge + 0.5pt,
       message: prefix + " squeezed col 2 box or pushed it past right margin",
+    )
+  }
+  for prefix in ("tinh", "tcb", "tdef") {
+    assert(
+      at(prefix + "-c2").x >= at(prefix + "-x").x + 295pt - 0.5pt,
+      message: prefix + " table horizontal inset was ignored or lost on partial cell inset",
     )
   }
   assert(

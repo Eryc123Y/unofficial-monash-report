@@ -49,6 +49,18 @@
   [Lab #context [#stack(dir: ttb, [Alpha], [Beta#footnote[HiddenNote]])]]
 } else if variant == "par-fn" {
   [Lab #context [Alpha#parbreak()Beta#footnote[HiddenNote]]]
+} else if variant == "grid-hdr" {
+  [Lab #context [#grid(columns: 1, grid.header[Title], [Study])]]
+} else if variant == "grid-hdr-fn" {
+  [Lab #context [#grid(columns: 1, grid.header[Title], [Study#footnote[HiddenNote]])]]
+} else if variant == "grid-ftr-fn" {
+  [Lab #context [#grid(columns: 1, [Study], grid.footer[Total#footnote[HiddenNote]])]]
+} else if variant == "tbl-hdr" {
+  [Lab #context [#table(columns: 1, table.header[Title], [Study])]]
+} else if variant == "tbl-hdr-fn" {
+  [Lab #context [#table(columns: 1, table.header[Title], [Study#footnote[HiddenNote]])]]
+} else if variant == "tbl-ftr-fn" {
+  [Lab #context [#table(columns: 1, [Study], table.footer[Total#footnote[HiddenNote]])]]
 } else if mode == "report" {
   [Lab #context [Page #counter(page).display()#footnote[HiddenNote]]]
 } else {
@@ -59,6 +71,7 @@
   "pow-fn", "frac-fn", "sup-fn", "sub-fn", "bold-fn",
   "rich-fn", "ital-fn", "grid-fn", "table-fn", "stack-fn", "box-fn", "block-fn",
   "grid-rows-fn", "grid-fixed-row-fn", "stack-ttb-fn", "par-fn",
+  "grid-hdr-fn", "grid-ftr-fn", "tbl-hdr-fn", "tbl-ftr-fn",
 )
 #show: if mode == "report" {
   report.with(title: [Context Metadata], short-title: short-val, outline: true)

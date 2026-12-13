@@ -3,19 +3,20 @@
 #let unwrap-sized(it) = if it.has("body") and (
   it.at("width", default: auto) != auto or it.at("height", default: auto) != auto
 ) { it.body } else { it }
-#let flatten-cells(children) = {
+#let collect-cells(children) = {
   let out = ()
   for c in children {
     if c.func() in (grid.header, grid.footer, table.header, table.footer) {
-      out += flatten-cells(c.children)
+      out += collect-cells(c.children)
     } else if c.func() in (grid.cell, table.cell) {
       out.push(c.body)
     } else if c.func() not in (grid.hline, grid.vline, table.hline, table.vline) {
       out.push(c)
     }
   }
-  out.join()
+  out
 }
+#let flatten-cells(children) = collect-cells(children).join()
 #let has-hidden-footnote(node) = {
   let probe = {
     show grid: it => flatten-cells(it.children)
