@@ -42,7 +42,7 @@
         #labelled(o.labels.question, number, separator: [ ])#title
       ],
       if o.show-marks and present(data.marks) {
-        text(size: scaled(o, label-size), style: "italic", fill: monash-grey-dark, marks)
+        text(size: scaled(o, label-size), style: "italic", fill: monash-grey, marks)
       },
     ))
   if present(data.statement) {

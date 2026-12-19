@@ -28,7 +28,7 @@
 } else if value.func() == smartquote {
   if value.double { "\"" } else { "'" }
 } else if value.has("text") {
-  value.text
+  if type(value.text) == str { value.text } else { plain-text(value.text) }
 } else if value.has("children") {
   value.children.map(plain-text).join(default: "")
 } else if value.has("body") {
@@ -143,4 +143,29 @@
 } else {
   date
 }
-#let present(value) = value != none and value != [] and value != ""
+#let sequence-func = [].func()
+#let symbol-func = [~].func()
+#let styled-func = text(fill: monash-black)[].func()
+#let transparent-wrappers = (emph, strong, smallcaps, sub, super)
+#let blank(value) = if value == none {
+  true
+} else if type(value) == str {
+  value.trim() == ""
+} else if type(value) == content {
+  if value == [] or value.func() in ([ ].func(), linebreak, parbreak, h, v) {
+    true
+  } else if value.func() in (text, symbol-func) and value.has("text") {
+    value.text.trim() == ""
+  } else if value.func() == sequence-func {
+    value.children.all(blank)
+  } else if value.func() == styled-func {
+    blank(value.child)
+  } else if value.func() in transparent-wrappers {
+    blank(value.body)
+  } else {
+    false
+  }
+} else {
+  false
+}
+#let present(value) = not blank(value)

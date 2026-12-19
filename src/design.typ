@@ -1,11 +1,12 @@
 // All visual constants live here. Values from the mock use 1 CSS px = .75pt.
 #let monash-blue = rgb("006DAE")
 #let monash-black = rgb("000000")
-#let monash-grey-dark = rgb("5A5A5A")
 #let monash-grey = rgb("5A5A5A")
 #let monash-grey-mid = rgb("969696")
-#let monash-grey-soft = rgb("E6E6E6")
 #let monash-grey-light = rgb("E6E6E6")
+// Public aliases kept for backwards compatibility; internal code uses the names above.
+#let monash-grey-dark = monash-grey
+#let monash-grey-soft = monash-grey-light
 #let body-fonts = ("STIX Two Text", "Libertinus Serif")
 #let math-fonts = ("STIX Two Math", "New Computer Modern Math")
 #let heading-fonts = ("Helvetica Neue", "Helvetica", "Arial", "Liberation Sans", "Libertinus Serif")
@@ -16,12 +17,15 @@
   math-font: math-fonts,
   code-font: code-fonts,
 )
-// Typst has no font-enumeration API. Only name families known to be available.
+// Typst has no font-enumeration API. Filter `auto` (and the built-in `monash-fonts`
+// stacks when a `--input monash-fonts=...` inventory is supplied) against available
+// families; all other explicit font arguments are passed through unchanged.
 #let embedded-fonts = ("Libertinus Serif", "New Computer Modern Math", "DejaVu Sans Mono")
+#let has-font-inventory = "monash-fonts" in sys.inputs
 #let available-fonts = sys.inputs.at("monash-fonts", default: "").split("|") + embedded-fonts
-#let resolve-font(value, stack) = if value != auto { value } else {
+#let resolve-font(value, stack) = if value == auto or (value == stack and has-font-inventory) {
   stack.filter(family => family in available-fonts)
-}
+} else { value }
 #let body-size = 11pt
 // Body-level sizes below are for 11pt text; `scaled` keeps them in proportion to the
 // document's `font-size`. Cover, title block and page furniture stay fixed.
@@ -96,14 +100,21 @@
 #let code-inset = (x: 6pt, y: 7.5pt)
 #let code-number-gap = 12pt
 #let square-bullet-size = 3pt
-#let square-bullet-baseline = -0.22em
+#let bullet-center = .22em
+#let square-bullet-baseline = square-bullet-size / 2 - bullet-center
+#let hollow-bullet-stroke = .6pt
+#let dash-bullet-width = 4.5pt
+#let dash-bullet-height = hairline
+#let dash-bullet-baseline = dash-bullet-height / 2 - bullet-center
+#let min-cell-budget = 12pt
+#let cover-table-min-scale = .7
 #let footnote-rule-width = 90pt
 // Internal example/test geometry also uses these tokens.
 #let diagram-width = 322.5pt
 #let diagram-height = 126pt
 #let test-wide-width = 550pt
 #let sample-figure-height = 42pt
-#let alternate-accent = monash-grey-dark
+#let alternate-accent = monash-grey
 #let notch-rule() = layout(size => block(width: full, height: notch-depth, above: zero, below: zero,
   curve(
     curve.move((zero, zero)),
@@ -211,3 +222,9 @@
 #let proof-equation-gap = 3.75pt
 // Between a closing display equation (and its number) and the end-of-proof square.
 #let qed-gap = 6pt
+// Probe dimensions and tiling pad for isolating footnotes hidden in opaque contexts.
+#let footnote-probe-height = 20000pt
+#let footnote-probe-threshold = 5000pt
+#let tiling-pad = 4pt
+#let probe-unit = 1pt
+#let probe-em = 1em

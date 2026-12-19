@@ -80,9 +80,24 @@ for field in subtitle unit doc-type author student-id supervisor date word-count
 done
 # Tests that read the `mode` input also run as reports.
 report_tests=(no-logo logo stress numbering table-label table-wrap proof date code-wrap
-  running-heads table-break float-spacing question-title)
+  running-heads context-meta table-break float-spacing question-title list-marker enum-levels)
 for file in "${report_tests[@]}"; do
   compile "tests/$file.typ" "build/$file-report.pdf" --input mode=report
+done
+for variant in normal long-token small-font extreme; do
+  compile tests/cover-layout.typ "build/cover-layout-$variant.pdf" --input "variant=$variant"
+done
+compile tests/fonts.typ build/fonts-custom.pdf --input variant=custom
+for variant in math-short fn-short boxed-fn height-fn fixed-fn math-fn \
+  pow-fn frac-fn sup-fn sub-fn bold-fn rich-fn ital-fn grid-fn table-fn \
+  stack-fn box-fn block-fn grid-rows-fn grid-fixed-row-fn stack-ttb-fn par-fn \
+  grid-hdr grid-hdr-fn grid-ftr-fn tbl-hdr tbl-hdr-fn tbl-ftr-fn; do
+  compile tests/context-meta.typ "build/context-meta-$variant.pdf" \
+    --input mode=report --input "variant=$variant"
+done
+for variant in whitespace-all styled-blank names-only mixed-ids single-whitespace \
+  visible-container assignment-whitespace assignment-only-blank-id; do
+  compile tests/author-table.typ "build/author-table-$variant.pdf" --input "variant=$variant"
 done
 # Exercise label overrides and both question flags in both document modes.
 compile tests/empty-labels.typ build/empty-labels-report.pdf --input mode=report
@@ -201,7 +216,7 @@ if [[ -f README.md ]]; then
   rm -rf build/readme
   mkdir -p build/readme/assets
   cp tests/assets/placeholder.svg build/readme/assets/logo.svg
-  awk '/^```typst$/ {n++; in_code=1; next} /^```$/ {in_code=0} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
+  awk '/^```+(typst|typ)$/ {n++; in_code=1; fence=substr($0, 1, index($0, "t") - 1); next} in_code && $0 == fence {in_code=0; next} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
   for file in build/readme/sample-*.typ; do
     [[ -e "$file" ]] && compile "$file" "${file%.typ}.pdf"
   done

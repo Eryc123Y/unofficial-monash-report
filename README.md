@@ -190,7 +190,7 @@ These apply to both `assignment` and `report`.
 | --- | --- | --- |
 | `subtitle` | `none` | Italic line under the cover title. |
 | `doc-type` | `none` | Kind of document, for example "Final Report". |
-| `authors` | `()` | For group work: an array of `(name:, student-id:, contribution:)`. Shown as a table and replaces `author` and `student-id`. `student-id` and `contribution` are optional in each entry. |
+| `authors` | `()` | For group work: an array of `(name:, student-id:, contribution:)`. Shown as a table and replaces `author` and `student-id`. `student-id` and `contribution` are optional in each entry, and empty columns are omitted when no author sets them. |
 | `supervisor` | `none` | Supervisor's name. |
 | `word-count` | `none` | A number or text. |
 | `faculty` | `none` | Shown at the top right of the cover. |
@@ -224,7 +224,8 @@ Your group's report.
 
 `question` prints "Question N", the marks on the right, and the statement in a
 grey box. Numbering is automatic. Write your answer after it; a numbered list
-gives parts `(a)`, `(b)`, and a nested list gives `(i)`, `(ii)`.
+gives parts `(a)`, `(b)`, a second level gives `(i)`, `(ii)`, and a third gives
+`(1)`, `(2)`.
 
 ```typst
 #import "@preview/unofficial-monash-report:0.2.0": *
@@ -272,8 +273,11 @@ By @lem-square the sum of squares is non-negative.
 
 Use Typst's own `figure`, `table`, code blocks and display equations; the
 template styles and numbers them. Tables get three horizontal rules with the
-caption above. Code blocks get line numbers. To caption and reference a code
-listing, wrap it in `figure`.
+caption above. By default the first column is left-aligned and later columns are
+right-aligned for numeric data; pass `align: left` or a per-column array such as
+`align: (left, left, right)` (or `#set table(align: left)`) for text columns.
+Code blocks get line numbers. To caption and reference a code listing, wrap it
+in `figure`.
 
 ````typst
 #import "@preview/unofficial-monash-report:0.2.0": *
@@ -340,7 +344,7 @@ including the Typst web app, and never warns about a missing font.
 The intended look uses Helvetica Neue for headings and STIX Two for text and
 mathematics. To switch it on, add `..monash-fonts` to the show rule:
 
-```typ
+```typst
 #import "@preview/unofficial-monash-report:0.2.0": *
 
 #show: assignment.with(
@@ -363,7 +367,11 @@ Your answer.
 Typst prints a warning for each listed family that is not installed and then
 uses the next one. macOS has Helvetica Neue and STIX Two; on other systems
 expect a few warnings, or set `font`, `heading-font`, `math-font` and
-`code-font` yourself to fonts you have.
+`code-font` yourself to fonts you have. To silence missing-font warnings while
+keeping the installed families from `monash-fonts`, pass your local font list
+with `--input "monash-fonts=$(typst fonts | tr '\n' '|')"`: both `auto` and
+the built-in `monash-fonts` stacks then filter to installed families, while any
+custom explicit font argument is passed to Typst unchanged.
 
 ## Design
 
@@ -380,8 +388,9 @@ typeface and does not reproduce the brand guidelines.
 `assignment`, `report`, `question`, `appendix`, `proof`, the seven theorem
 environments (`theorem`, `lemma`, `proposition`, `corollary`, `definition`,
 `example`, `remark`), `monash-fonts`, and the colours `monash-blue`,
-`monash-black`, `monash-grey-dark`, `monash-grey`, `monash-grey-mid`,
-`monash-grey-soft` and `monash-grey-light`.
+`monash-black`, `monash-grey`, `monash-grey-mid`, `monash-grey-light`, and the
+compatibility aliases `monash-grey-dark` (same as `monash-grey`) and
+`monash-grey-soft` (same as `monash-grey-light`).
 
 ## Development
 

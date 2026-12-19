@@ -64,8 +64,11 @@ TYPST_PACKAGE_PATH="$PWD/build/packages" typst compile --root . --ignore-system-
   exported `monash-fonts` dictionary explicitly opts into all four complete
   preference lists with `report.with(..monash-fonts, title: [...])`. The README
   leads with this option and plainly states that Typst warns about any listed
-  family that is not installed. The starter includes a commented opt-in line.
-  Explicit font arguments are never filtered against the inventory.
+  family that is not installed unless a `--input monash-fonts=...` inventory is
+  supplied. The starter includes a commented opt-in line. When that inventory
+  input is present (as in `scripts/check.sh`), both `auto` and the built-in
+  `monash-fonts` stacks are filtered against the supplied inventory; custom
+  explicit font arguments are never filtered.
 - Section 4 takes precedence over CSS where sizes differ: for example,
   assignment title 22pt, body 11pt and footnote 9.5pt. Font-dependent line
   wrapping differs from the HTML renderer; previews are not bitmap-identical.

@@ -2,16 +2,40 @@
 
 ## 0.2.0
 
-- Centre list markers on the first line of each item.
-- Hide the Student ID and Contribution columns of the author table when no
-  author has a value for them.
+- Wrap long table cells ragged at the column width and insert soft break
+  opportunities inside overflowing unbreakable tokens in `auto` and `fr`
+  columns so multi-page tables paginate natively at full text size; only tables
+  whose explicit fixed column widths exceed the text width are scaled down.
+- Match the cover author table's default size to the 12pt cover fields, and
+  compact long author tables down to an 8.4pt floor to fit on cover page 1
+  before flowing cleanly onto following pages.
+- Place the end-of-proof square 6pt to the left of a closing numbered
+  equation's number (measured in the math font, honouring per-equation
+  `number-align`, and keeping the equation number flush right with all other
+  equations), or on the following line if the equation is too wide.
+- Preserve inline formatting, maths and the 12pt chapter-number gap when
+  truncating overlong running heads, stripping footnotes and labels so running
+  heads never corrupt footnote numbering; handle maths operators safely when
+  deriving automatic short titles.
+- Detect outline titles directly via an outline show rule so
+  `outline(title: none)` followed by an `outlined: false` heading never hides
+  that heading from the running head, and only outline titles receive extra
+  spacing below (`contents-heading-extra`).
+- Add a distinct level-3 enumeration style `(1)` after `(a)` and `(i)`, and
+  distinct nested bullet markers (filled square, hollow square, short dash)
+  centred on the first line's x-height midpoint.
+- Document table column `align:` overrides for text columns, and deduplicate
+  internal grey colour tokens while retaining `monash-grey-dark` and
+  `monash-grey-soft` as backwards-compatible public aliases.
+- Hide empty or whitespace-only optional fields (including styled whitespace,
+  non-breaking spaces and spacing elements) without dropping visible childless
+  containers, and omit empty Student ID / Contribution columns from the cover
+  author table.
 - Bump every import, example, test and the starter template to 0.2.0; the
   check script now uses an empty package cache and fails on imports of any
   other version.
 - Fix "cannot join label with content" for a labelled table outside a
   figure; the label stays queryable.
-- Wrap long table cells at the text width, set ragged rather than justified.
-  Only tables whose fixed column widths exceed the text width are scaled down.
 - Accept a plain string as a `proof` body.
 - Accept a plain string as `date`, as the README promised; document that
   `date: auto` prints today's date.

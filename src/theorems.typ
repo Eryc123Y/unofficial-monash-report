@@ -69,7 +69,47 @@
   } else if last.func() == math.equation and last.block {
     [#rest
       #v(proof-equation-gap)
-      #grid(columns: (1fr, auto), column-gutter: qed-gap, align: horizon, last, [□])]
+      #layout(size => context {
+        let o = current-config()
+        let eq-num = if last.has("numbering") { last.numbering } else { math.equation.numbering }
+        let align-x = if (
+          last.has("number-align") and type(last.number-align) == alignment
+            and last.number-align.x != none
+        ) { last.number-align.x } else { math.equation.number-align.x }
+        let numbered = eq-num != none and align-x not in (left, start)
+        let num-width = if numbered {
+          let current = counter(math.equation).get()
+          let next = current.slice(0, -1) + (current.last() + 1,)
+          measure({
+            set text(
+              font: o.at("math-font", default: resolve-font(auto, math-fonts)),
+              size: scaled(o, equation-size),
+            )
+            numbering(eq-num, ..next)
+          }).width
+        } else { zero }
+        let formula-width = measure({
+          set text(size: scaled(o, equation-size))
+          math.equation(block: true, numbering: none, last.body)
+        }).width
+        let qed = [□]
+        let qed-width = measure(qed).width
+        let right-offset = if numbered { num-width + qed-gap } else { zero }
+        let fits = formula-width / 2 + right-offset + qed-width + qed-gap <= size.width / 2
+        if fits {
+          let top-inset = if o.mode == "report" {
+            equation-top-report
+          } else { equation-top-assignment }
+          let dy = (top-inset - equation-inset) / 2
+          block(width: full, above: zero, below: zero, {
+            last
+            place(right + horizon, dx: -right-offset, dy: dy, qed)
+          })
+        } else {
+          last
+          block(width: full, above: zero, below: zero, align(right, qed))
+        }
+      })]
   } else if last.func() == list.item {
     [#rest#list.item(with-square(last.body))]
   } else if last.func() == enum.item {
