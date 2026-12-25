@@ -2,7 +2,7 @@
 // (including first/middle hyphen/slash runs), keep mixed auto+fr tracks visible,
 // resolve em lengths, repeat short column-gutter arrays, preserve user show rules,
 // keep CJK at full size, and paginate multi-page tables natively.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": test-wide-width, label-size, zero
 #let mode = sys.inputs.at("mode", default: "assignment")
 #show: if mode == "report" { report.with(title: [Tables]) } else {

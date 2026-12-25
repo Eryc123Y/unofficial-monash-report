@@ -1,8 +1,8 @@
 # Backlog
 
 Remaining items that require either a breaking public API change, an explicit
-design decision, or a release-time action. Resolved 0.2.0 items are listed in
-`CHANGELOG.md`.
+design decision, or a release-time action. Resolved 0.2.0 and 0.2.1 items are
+listed in `CHANGELOG.md`.
 
 ## Deferred breaking API changes
 
@@ -22,5 +22,5 @@ design decision, or a release-time action. Resolved 0.2.0 items are listed in
 
 ## Release checklist
 
-- README preview images link to the `v0.2.0` tag, which must exist (with the
+- README preview images link to the `v0.2.1` tag, which must exist (with the
   refreshed `docs/preview/*.png`) before the README is published.

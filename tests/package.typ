@@ -2,7 +2,7 @@
 #let manifest = toml("../typst.toml")
 #assert.eq(manifest.package.name, "unofficial-monash-report")
 #let version = manifest.package.version
-#assert.eq(version, "0.2.0")
+#assert.eq(version, "0.2.1")
 #assert.eq(manifest.package.authors, ("EY2234 <@Eryc123Y>",))
 #assert.eq(manifest.package.compiler, "0.15.0")
 #assert.eq(manifest.package.entrypoint, "lib.typ")

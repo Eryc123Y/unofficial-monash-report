@@ -1,7 +1,7 @@
 // Contextual document metadata (`short-title`, `author`, `student-id`), live
 // per-page and contextual-math `short-title` evaluation, footnote isolation inside
 // `short-title` contexts, and multi-context headings work cleanly without side effects.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/sanitize.typ": read-ctx
 #let mode = sys.inputs.at("mode", default: "assignment")
 #let variant = sys.inputs.at("variant", default: "default")

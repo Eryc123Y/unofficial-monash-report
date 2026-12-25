@@ -1,7 +1,13 @@
 name: Check
+
 on:
   push:
   pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -9,7 +15,7 @@ jobs:
       matrix:
         font-flags: ["", "--ignore-system-fonts"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: typst-community/setup-typst@v5
         with:
           typst-version: "0.15.1"

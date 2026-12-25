@@ -1,5 +1,5 @@
 // Custom figure kinds restart in every chapter, like the built-in kinds.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/figures.typ": number-at
 #show: report.with(title: [Custom kinds])
 #let algo(caption) = figure(

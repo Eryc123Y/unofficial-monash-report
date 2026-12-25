@@ -1,4 +1,4 @@
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #show: report.with(title: [Native Overrides], date: none, outline: false)
 #set figure(numbering: "i")
 #set math.equation(numbering: "(i)")

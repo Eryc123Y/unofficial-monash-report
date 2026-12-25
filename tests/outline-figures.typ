@@ -1,5 +1,5 @@
 // Lists of figures and tables number each entry at its element.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/figures.typ": entry-prefix
 #import "../src/options.typ": plain
 #show: report.with(title: [Lists of figures], outline: true)

@@ -1,5 +1,5 @@
 // A wide logo is scaled to fit its column rather than to the logo height alone.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/cover.typ": logo-box
 #show: report.with(
   title: [Wide logo], logo: rect(width: 12cm, height: 1cm), faculty: "Faculty", semester: "S2",

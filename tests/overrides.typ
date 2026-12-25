@@ -1,4 +1,4 @@
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": *
 // Importing the library leaves all native text, page and heading settings alone.
 #context {

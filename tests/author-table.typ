@@ -1,7 +1,7 @@
 // Report author tables and cover/header metadata omit empty or whitespace-only
 // fields (including styled whitespace, non-breaking spaces, and h-spacing) while
 // preserving visible childless containers such as a filled grid.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/options.typ": blank, present
 #let variant = sys.inputs.at("variant", default: "no-ids")
 #let groups = (

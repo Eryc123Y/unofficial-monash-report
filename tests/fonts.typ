@@ -1,6 +1,6 @@
 // Built-in `monash-fonts` filters against `--input monash-fonts=...` inventory
 // when present, while custom explicit font arguments pass through unchanged.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let variant = sys.inputs.at("variant", default: "monash")
 #let custom-stack = ("Libertinus Serif", "DejaVu Sans Mono")
 #show: if variant == "custom" {

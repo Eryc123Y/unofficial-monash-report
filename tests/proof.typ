@@ -1,6 +1,6 @@
 // Proof bodies: plain strings, list/enum closing items, and closing display equations
 // whose equation numbers stay flush right with a real 6pt gap to the QED square.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": qed-gap
 #let mode = sys.inputs.at("mode", default: "assignment")
 #show: body => {
