@@ -47,11 +47,32 @@ export TYPST_PACKAGE_PATH="$package_path"
 mkdir -p "$package_path/cache"
 export TYPST_PACKAGE_CACHE_PATH="$package_path/cache"
 # Every package import must name the version being built.
-if rg -n 'unofficial-monash-report:[0-9]' tests examples template README.md \
-  | rg -v "unofficial-monash-report:$package_version\b"; then
-  echo "FAIL  imports must use version $package_version"
-  exit 1
-fi
+python3 - "$package_version" <<'PY'
+import pathlib, re, sys
+expected = sys.argv[1]
+pat = re.compile(r"unofficial-monash-report:([0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?)")
+roots = [pathlib.Path("tests"), pathlib.Path("examples"), pathlib.Path("template"), pathlib.Path("README.md")]
+count = 0
+bad = []
+for root in roots:
+    paths = [root] if root.is_file() else sorted(p for p in root.rglob("*") if p.is_file())
+    for p in paths:
+        if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".pdf", ".ico"}:
+            continue
+        text = p.read_text(encoding="utf-8")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            for ver in pat.findall(line):
+                count += 1
+                if ver != expected:
+                    bad.append(f"{p}:{line_no}: {ver} (expected {expected})")
+if count == 0:
+    print("FAIL  found zero unofficial-monash-report version imports", file=sys.stderr)
+    sys.exit(1)
+if bad:
+    for item in bad:
+        print("FAIL ", item, file=sys.stderr)
+    sys.exit(1)
+PY
 mkdir -p build
 # Typst cannot enumerate fonts inside a document. Supply the actual font list,
 # so unavailable fallback families are never passed to text(). No warning filters.
@@ -250,10 +271,24 @@ if [[ "$thumbnail" == true ]]; then
   echo "Regenerated thumbnail.png and docs/preview/*.png"
 fi
 # Local, reproducible package-shape checks (no network submission).
-[[ "$(wc -c < thumbnail.png)" -le 3145728 ]] || { echo 'FAIL thumbnail size'; exit 1; }
-read -r thumb_width thumb_height <<<"$(file thumbnail.png | sed -nE 's/.*PNG image data, ([0-9]+) x ([0-9]+).*/\1 \2/p')"
-[[ "$thumb_width" -ge 1080 || "$thumb_height" -ge 1080 ]] || { echo 'FAIL thumbnail dimensions'; exit 1; }
-if rg -n '^#[^i]|^[^#/[:space:]]' lib.typ; then echo 'FAIL lib.typ must only re-export imports'; exit 1; fi
+python3 - <<'PY'
+import pathlib, re, struct, sys
+data = pathlib.Path("thumbnail.png").read_bytes()
+if len(data) > 3145728:
+    print("FAIL thumbnail size", file=sys.stderr)
+    sys.exit(1)
+if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+    print("FAIL thumbnail must be a valid PNG", file=sys.stderr)
+    sys.exit(1)
+w, h = struct.unpack(">II", data[16:24])
+if max(w, h) < 1080:
+    print(f"FAIL thumbnail dimensions ({w}x{h})", file=sys.stderr)
+    sys.exit(1)
+for line_no, line in enumerate(pathlib.Path("lib.typ").read_text(encoding="utf-8").splitlines(), 1):
+    if re.match(r"^#[^i]|^[^#/ \t]", line):
+        print(f"FAIL lib.typ:{line_no} must only re-export imports", file=sys.stderr)
+        sys.exit(1)
+PY
 cp thumbnail.png "$ship_dir/"
 tar -czf "build/unofficial-monash-report-$package_version.tar.gz" -C "$ship_dir" .
 echo "All checks passed ($(typst --version))"
