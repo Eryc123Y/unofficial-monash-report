@@ -2,7 +2,7 @@
 // chapter-number spacing when truncated, strip footnotes, labels and counter
 // steps through arbitrary wrappers (styled, highlight, etc.), handle raw content
 // without crashing, and keep headings after `outline(title: none)`.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": number-gap
 #import "../src/page.typ": furniture, current-chapter
 #import "../src/sanitize.typ": read-ctx, sanitize-head

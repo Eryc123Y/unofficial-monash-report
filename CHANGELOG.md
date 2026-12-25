@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.2.1
 
 - Wrap long table cells ragged at the column width and insert soft break
   opportunities inside overflowing unbreakable tokens in `auto` and `fr`
@@ -31,11 +31,20 @@
   non-breaking spaces and spacing elements) without dropping visible childless
   containers, and omit empty Student ID / Contribution columns from the cover
   author table.
+- Bump imports, starter template, tests and preview images to 0.2.1.
+
+## 0.2.0
+
+- Centre list markers on the first line of each item.
+- Hide the Student ID and Contribution columns of the author table when no
+  author has a value for them.
 - Bump every import, example, test and the starter template to 0.2.0; the
   check script now uses an empty package cache and fails on imports of any
   other version.
 - Fix "cannot join label with content" for a labelled table outside a
   figure; the label stays queryable.
+- Wrap long table cells at the text width, set ragged rather than justified.
+  Only tables whose fixed column widths exceed the text width are scaled down.
 - Accept a plain string as a `proof` body.
 - Accept a plain string as `date`, as the README promised; document that
   `date: auto` prints today's date.

@@ -1,5 +1,5 @@
 // A labelled table outside a figure compiles and its label stays queryable.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mode = sys.inputs.at("mode", default: "assignment")
 #show: if mode == "report" { report.with(title: [Labels]) } else {
   assignment.with(title: [Labels])

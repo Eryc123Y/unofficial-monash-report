@@ -1,6 +1,6 @@
 // Unnumbered chapters neither reset nor prefix numbers; content before
 // chapter 1 has no chapter prefix.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/figures.typ": number-at
 #show: report.with(title: [Unnumbered chapters], outline: true)
 #let sample(caption) = figure(rect(width: 2cm, height: 1cm), caption: caption)

@@ -2,7 +2,7 @@
 // they are long, compacts a long author table onto page 1 when readable (keeping
 // text >= 8.4pt even with long unbreakable contributions), matches field-size on
 // normal covers, and paginates extreme author lists cleanly with no row overlap.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": field-size, cover-table-min-scale, group-gap
 #let variant = sys.inputs.at("variant", default: "compact")
 #let mark(name) = [#box(width: 0pt)#label(name)]

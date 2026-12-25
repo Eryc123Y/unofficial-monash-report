@@ -1,5 +1,5 @@
 // A long code line wraps inside the listing and pushes later content down.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mode = sys.inputs.at("mode", default: "assignment")
 #show: if mode == "report" { report.with(title: [Code]) } else {
   assignment.with(title: [Code])

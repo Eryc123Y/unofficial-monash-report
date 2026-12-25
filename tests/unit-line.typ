@@ -1,5 +1,5 @@
 // The unit line in the assignment title block wraps between words, never inside one.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #let words = (
   "FIT3080", "Artificial", "Intelligence", "and", "Intelligent", "Systems", "Extended",

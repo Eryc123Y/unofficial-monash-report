@@ -1,5 +1,5 @@
 // A long table in a figure breaks across pages, with its caption above the first part.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mode = sys.inputs.at("mode", default: "assignment")
 #show: if mode == "report" { report.with(title: [Long tables]) } else {
   assignment.with(title: [Long tables])

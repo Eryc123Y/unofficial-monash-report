@@ -1,6 +1,6 @@
 // Multiple template invocations in one document suppress running headers on each
 // invocation's title page and keep contextual author and student-id captures isolated.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/page.typ": title-pages, assignment-instance
 #import "../src/sanitize.typ": read-ctx
 #assignment(

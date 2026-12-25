@@ -1,5 +1,5 @@
 // Nested enumerations use (a), (i), and (1) across levels 1, 2, and 3, cycling on level 4.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mode = sys.inputs.at("mode", default: "assignment")
 #let mark(name) = [#box(width: 0pt)#label(name)]
 #show: body => {

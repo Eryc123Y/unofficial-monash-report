@@ -1,6 +1,6 @@
 // `font-size` scales every body-level size, not only paragraph text. At 22pt
 // everything is twice its 11pt size.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #show: assignment.with(title: [Font size], font-size: 22pt)
 #let size-is(expected) = context assert.eq(text.size, expected)
 #size-is(22pt)

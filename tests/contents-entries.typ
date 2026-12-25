@@ -1,6 +1,6 @@
 // Contents entries: unnumbered entries start at the margin, wrapped entries hang
 // after their number, and no entry is hyphenated.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #let mark(name) = box(width: 0pt, height: 0pt, [#metadata((toc-mark: name))])
 #show: report.with(title: [Contents entries], outline: true)
 #let long = (

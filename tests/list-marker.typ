@@ -1,6 +1,6 @@
 // Unordered bullet lists use distinct markers per nesting level (filled square,
 // hollow square, short dash), all vertically centred on the x-height midpoint.
-#import "@preview/unofficial-monash-report:0.2.0": *
+#import "@preview/unofficial-monash-report:0.2.1": *
 #import "../src/design.typ": square-bullet-size, square-bullet-baseline, hollow-bullet-stroke
 #import "../src/design.typ": dash-bullet-width, dash-bullet-height, dash-bullet-baseline
 #let mode = sys.inputs.at("mode", default: "assignment")
