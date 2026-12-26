@@ -237,7 +237,7 @@ if [[ -f README.md ]]; then
   rm -rf build/readme
   mkdir -p build/readme/assets
   cp tests/assets/placeholder.svg build/readme/assets/logo.svg
-  awk '/^```+(typst|typ)$/ {n++; in_code=1; fence=substr($0, 1, index($0, "t") - 1); next} in_code && $0 == fence {in_code=0; next} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
+  awk '/^```+(typst|typ)( no-run)?$/ {n++; in_code=1; fence=substr($0, 1, index($0, "t") - 1); next} in_code && $0 == fence {in_code=0; next} in_code {print > ("build/readme/sample-" n ".typ")}' README.md
   for file in build/readme/sample-*.typ; do
     [[ -e "$file" ]] && compile "$file" "${file%.typ}.pdf"
   done
